@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ХРУСТИМ!">
 <meta name="format-detection" content="telephone=no">
+<meta name="color-scheme" content="dark light">
 <title>ХРУСТИМ! — Кликер чипсов</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
@@ -117,15 +118,15 @@
     }
   }
 
-  /* Ambient mood lighting overlay (static GPU shadow + compositor-only opacity pulse -> 120 FPS even in Overdrive!) */
+  /* Ambient mood lighting overlay (brighter realistic daylight & rich atmospheric night; 120 FPS static GPU!) */
   .mood-overlay {
     position: absolute;
     inset: 0;
     pointer-events: none;
     z-index: 1;
     background:
-      radial-gradient(ellipse at 50% 47%, rgba(255, 194, 92, 0.15) 0%, rgba(18, 7, 2, 0.40) 78%),
-      linear-gradient(180deg, rgba(16, 6, 2, 0.50) 0%, rgba(0, 0, 0, 0) 24%, rgba(0, 0, 0, 0) 76%, rgba(12, 5, 2, 0.56) 100%);
+      radial-gradient(ellipse at 50% 42%, rgba(255, 232, 182, 0.22) 0%, rgba(28, 12, 4, 0.16) 78%),
+      linear-gradient(180deg, rgba(20, 8, 2, 0.24) 0%, rgba(0, 0, 0, 0) 24%, rgba(0, 0, 0, 0) 76%, rgba(16, 6, 2, 0.30) 100%);
   }
 
   .mood-overlay::after {
@@ -1325,6 +1326,39 @@
     height: 100%;
     z-index: 2;
     pointer-events: none;
+    display: block;
+  }
+
+  /* Native iOS 18+/26 Safari Taptic Engine tap target: real finger tap hits <label for="ios-haptic-switch">! */
+  .ios-haptic-switch {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 51px;
+    height: 31px;
+    opacity: 0.001;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  .stage-haptic-overlay {
+    display: none;
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    opacity: 0;
+    margin: 0;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .stage-haptic-overlay.active {
     display: block;
   }
 
@@ -3064,8 +3098,8 @@
 
   .game-shell[data-theme="winter"] .mood-overlay {
     background:
-      radial-gradient(ellipse at 50% 44%, rgba(226, 246, 255, 0.10) 0%, rgba(18, 42, 66, 0.22) 78%),
-      linear-gradient(180deg, rgba(16, 38, 62, 0.34) 0%, rgba(0, 0, 0, 0) 24%, rgba(0, 0, 0, 0) 76%, rgba(14, 34, 56, 0.44) 100%);
+      radial-gradient(ellipse at 50% 38%, rgba(245, 251, 255, 0.22) 0%, rgba(20, 44, 70, 0.08) 80%),
+      linear-gradient(180deg, rgba(16, 38, 62, 0.16) 0%, rgba(0, 0, 0, 0) 24%, rgba(0, 0, 0, 0) 76%, rgba(14, 34, 56, 0.22) 100%);
   }
 
   .game-shell[data-theme="winter"] .balance-card,
@@ -3181,8 +3215,8 @@
 
   .game-shell[data-theme="summer"] .mood-overlay {
     background:
-      radial-gradient(ellipse at 50% 40%, rgba(255, 238, 178, 0.14) 0%, rgba(44, 28, 12, 0.18) 80%),
-      linear-gradient(180deg, rgba(38, 26, 10, 0.32) 0%, rgba(0, 0, 0, 0) 24%, rgba(0, 0, 0, 0) 76%, rgba(36, 22, 8, 0.44) 100%);
+      radial-gradient(ellipse at 52% 34%, rgba(255, 248, 212, 0.24) 0%, rgba(44, 28, 12, 0.06) 80%),
+      linear-gradient(180deg, rgba(38, 26, 10, 0.14) 0%, rgba(0, 0, 0, 0) 24%, rgba(0, 0, 0, 0) 76%, rgba(36, 22, 8, 0.22) 100%);
   }
 
   .game-shell[data-theme="summer"] .balance-card,
@@ -3263,8 +3297,8 @@
 
   .game-shell[data-theme="factory"] .mood-overlay {
     background:
-      radial-gradient(ellipse at 50% 45%, rgba(108, 224, 186, 0.08) 0%, rgba(6, 16, 15, 0.44) 78%),
-      linear-gradient(180deg, rgba(6, 15, 14, 0.52) 0%, rgba(0, 0, 0, 0) 24%, rgba(0, 0, 0, 0) 76%, rgba(5, 12, 11, 0.62) 100%);
+      radial-gradient(ellipse at 50% 40%, rgba(212, 250, 238, 0.16) 0%, rgba(6, 16, 15, 0.18) 80%),
+      linear-gradient(180deg, rgba(6, 15, 14, 0.24) 0%, rgba(0, 0, 0, 0) 24%, rgba(0, 0, 0, 0) 76%, rgba(5, 12, 11, 0.32) 100%);
   }
 
   /* Brushed dark slate-steel panels with 4-corner metallic industrial rivets! */
@@ -3377,11 +3411,11 @@
     background: #05070b;
   }
 
-  /* Classic Night: Deep candlelit dark walnut & smoked obsidian Liquid Glass */
+  /* Classic Night: Warm candlelit walnut with realistic midtone lift (never crushed black!) */
   .game-shell[data-mode="dark"][data-theme="classic"] .mood-overlay {
     background:
-      radial-gradient(ellipse at 50% 42%, rgba(255, 188, 92, 0.08) 0%, rgba(12, 5, 2, 0.56) 66%, rgba(4, 2, 1, 0.84) 100%),
-      linear-gradient(180deg, rgba(6, 2, 1, 0.70) 0%, rgba(0, 0, 0, 0.16) 30%, rgba(0, 0, 0, 0.22) 72%, rgba(5, 2, 1, 0.78) 100%);
+      radial-gradient(ellipse at 50% 38%, rgba(255, 210, 128, 0.16) 0%, rgba(18, 8, 3, 0.30) 68%, rgba(8, 3, 1, 0.54) 100%),
+      linear-gradient(180deg, rgba(10, 4, 2, 0.40) 0%, rgba(0, 0, 0, 0.04) 28%, rgba(0, 0, 0, 0.08) 72%, rgba(8, 3, 1, 0.46) 100%);
   }
 
   .game-shell[data-mode="dark"] .balance-card,
@@ -3437,8 +3471,8 @@
 
   .game-shell[data-mode="dark"][data-theme="winter"] .mood-overlay {
     background:
-      radial-gradient(ellipse at 50% 42%, rgba(130, 198, 255, 0.08) 0%, rgba(6, 15, 32, 0.34) 76%),
-      linear-gradient(180deg, rgba(5, 13, 28, 0.56) 0%, rgba(0, 0, 0, 0) 26%, rgba(0, 0, 0, 0) 74%, rgba(5, 11, 24, 0.62) 100%);
+      radial-gradient(ellipse at 50% 38%, rgba(182, 226, 255, 0.16) 0%, rgba(8, 18, 38, 0.16) 78%),
+      linear-gradient(180deg, rgba(6, 15, 32, 0.30) 0%, rgba(0, 0, 0, 0) 26%, rgba(0, 0, 0, 0) 74%, rgba(6, 13, 28, 0.36) 100%);
   }
 
   .game-shell[data-mode="dark"][data-theme="winter"] .balance-card,
@@ -3486,8 +3520,8 @@
 
   .game-shell[data-mode="dark"][data-theme="summer"] .mood-overlay {
     background:
-      radial-gradient(ellipse at 50% 40%, rgba(255, 210, 128, 0.08) 0%, rgba(8, 13, 24, 0.36) 76%),
-      linear-gradient(180deg, rgba(6, 11, 22, 0.56) 0%, rgba(0, 0, 0, 0) 26%, rgba(0, 0, 0, 0) 74%, rgba(6, 10, 18, 0.62) 100%);
+      radial-gradient(ellipse at 50% 34%, rgba(255, 226, 158, 0.17) 0%, rgba(10, 16, 28, 0.16) 78%),
+      linear-gradient(180deg, rgba(8, 14, 26, 0.28) 0%, rgba(0, 0, 0, 0) 26%, rgba(0, 0, 0, 0) 74%, rgba(8, 12, 22, 0.36) 100%);
   }
 
   .game-shell[data-mode="dark"][data-theme="summer"] .balance-card,
@@ -3533,8 +3567,8 @@
 
   .game-shell[data-mode="dark"][data-theme="factory"] .mood-overlay {
     background:
-      radial-gradient(ellipse at 50% 44%, rgba(72, 232, 140, 0.06) 0%, rgba(3, 8, 8, 0.62) 72%, rgba(2, 5, 5, 0.86) 100%),
-      linear-gradient(180deg, rgba(3, 8, 8, 0.74) 0%, rgba(0, 0, 0, 0.14) 28%, rgba(0, 0, 0, 0.20) 74%, rgba(3, 7, 7, 0.80) 100%);
+      radial-gradient(ellipse at 50% 40%, rgba(118, 246, 180, 0.14) 0%, rgba(5, 12, 12, 0.32) 74%, rgba(3, 8, 8, 0.56) 100%),
+      linear-gradient(180deg, rgba(4, 10, 10, 0.42) 0%, rgba(0, 0, 0, 0.04) 28%, rgba(0, 0, 0, 0.08) 74%, rgba(4, 9, 9, 0.48) 100%);
   }
 
   .game-shell[data-mode="dark"][data-theme="factory"] .balance-card,
@@ -3773,7 +3807,9 @@
   .hdr-sdr-swatch {
     height: 54px;
     border-radius: 8px;
-    background: #ffffff;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color-scheme: light;
     border: 1px solid rgba(255, 255, 255, 0.35);
     display: flex;
     align-items: flex-end;
@@ -3784,7 +3820,7 @@
   .hdr-sdr-swatch span {
     font-size: 9px;
     font-weight: 900;
-    color: #16181e;
+    color: #16181e !important;
     letter-spacing: 0.02em;
   }
 
@@ -3846,6 +3882,13 @@
 
   .perf-hud.open {
     display: flex;
+  }
+
+  /* Keep Performance HUD cleanly out of the way whenever Settings / Store / Shop sheets are open */
+  .game-shell.sheet-open .perf-hud {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
   }
 
   .game-shell[data-theme="winter"] .perf-hud {
@@ -4032,7 +4075,8 @@
 </head>
 <body>
 <div id="viewport-probe" aria-hidden="true"></div>
-<label id="ios-haptic-label" for="ios-haptic-switch" aria-hidden="true" style="position:fixed;left:0;top:0;width:1px;height:1px;opacity:0.001;pointer-events:none;overflow:hidden;z-index:-1"><input type="checkbox" id="ios-haptic-switch" switch tabindex="-1"></label>
+<input type="checkbox" id="ios-haptic-switch" switch class="ios-haptic-switch" tabindex="-1" aria-hidden="true">
+<label id="ios-haptic-label" for="ios-haptic-switch" aria-hidden="true" style="position:fixed;left:0;top:0;width:1px;height:1px;opacity:0.001;pointer-events:none;overflow:hidden;z-index:-1"></label>
 <div class="game-shell hdr-on" id="game-shell" data-theme="classic">
   <div class="mood-overlay"></div>
   <canvas class="sky-event-canvas" id="sky-event-canvas" aria-hidden="true"></canvas>
@@ -4124,7 +4168,7 @@
         </button>
       </div>
       <div class="splash-meta-col">
-        <div class="splash-meta-pill" id="splash-version-pill">Версия 0.6.1 beta<br>Автосохранение <span style="color:#64ff86">✓</span></div>
+        <div class="splash-meta-pill" id="splash-version-pill">Версия 0.6.4 beta<br>Автосохранение <span style="color:#64ff86">✓</span></div>
         <div class="splash-prog-pill" id="splash-prog-pill">Прогресс: <span id="splash-prog-val">0</span><span class="coin-badge">$</span></div>
       </div>
     </div>
@@ -4434,6 +4478,7 @@
     <img id="vol-light-img" alt="" aria-hidden="true">
     <canvas id="fx-canvas"></canvas>
     <canvas id="hdr-fx-layer" aria-hidden="true"></canvas>
+    <label id="stage-haptic-overlay" class="stage-haptic-overlay" for="ios-haptic-switch" aria-hidden="true"></label>
     <div class="combo-pill" id="combo-pill">🔥 КОМБО x1</div>
     <div class="variant-pill" id="variant-pill">
       <span id="variant-pill-text"></span>
@@ -5556,27 +5601,42 @@ window.GAME_ASSETS = {
   function getLvl(id) { return state.upgrades[id] || 0; }
   function getUpgradeCost(upg) { return Math.floor(upg.baseCost * Math.pow(upg.scale, getLvl(upg.id))); }
 
-  // ==================== TACTILE HAPTIC FEEDBACK (iOS TAPTIC ENGINE + ANDROID VIBRATE) ====================
+  // ==================== TACTILE HAPTIC FEEDBACK (iOS 18+/26 NATIVE SWITCH LABEL + ANDROID VIBRATE) ====================
   const Haptics = (() => {
     const iosLabel = document.getElementById('ios-haptic-label');
+    const iosSwitch = document.getElementById('ios-haptic-switch');
+    const stageOverlay = document.getElementById('stage-haptic-overlay');
     if (iosLabel) iosLabel.addEventListener('click', (e) => e.stopPropagation());
-    const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent || '')
+    if (iosSwitch) iosSwitch.addEventListener('click', (e) => e.stopPropagation());
+    if (stageOverlay) stageOverlay.addEventListener('click', (e) => e.stopPropagation());
+    const ua = navigator.userAgent || '';
+    const isIOS = /iP(hone|ad|od)/.test(ua)
       || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isMacDesktop = !isIOS && /Mac/.test(navigator.platform || ua);
+    const hasNativeVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
     let lastPulseMs = 0;
+
+    // On iOS 18+/26 Safari, a real finger tap hitting <label for="ios-haptic-switch"> triggers hardware Taptic Engine!
+    function syncOverlay() {
+      if (!stageOverlay) return;
+      const isBurnt = typeof chipState !== 'undefined' && chipState && chipState.variant === 'burnt';
+      const wantActive = isIOS && state.hapticsEnabled !== false && activeTab === 'game' && !isBurnt;
+      stageOverlay.classList.toggle('active', wantActive);
+    }
 
     function fireIosTaptic() {
       if (!iosLabel) return;
       try { iosLabel.click(); } catch (_) {}
     }
 
-    function trigger(kind = 'tap') {
-      if (!state.hapticsEnabled) return;
+    function trigger(kind = 'tap', fromStageTap = false) {
+      if (state.hapticsEnabled === false) return;
       const now = performance.now();
       const minGap = kind === 'shatter' ? 0 : (kind === 'crit' ? 16 : 24);
       if (now - lastPulseMs < minGap) return;
       lastPulseMs = now;
 
-      if (navigator.vibrate) {
+      if (hasNativeVibrate) {
         try {
           if (kind === 'shatter') navigator.vibrate([20, 22, 34]);
           else if (kind === 'crit') navigator.vibrate([12, 16, 16]);
@@ -5585,13 +5645,18 @@ window.GAME_ASSETS = {
           return;
         } catch (_) {}
       }
-      if (isIOS) {
+      // On iOS stage taps, the native <label id="stage-haptic-overlay"> physically handles the trusted Taptic Engine pulse!
+      // Only fire fallback programmatic label click for non-stage UI triggers.
+      if (isIOS && !fromStageTap) {
         fireIosTaptic();
-        if (kind === 'shatter') setTimeout(fireIosTaptic, 42);
       }
     }
 
-    return { trigger };
+    function getPlatformInfo() {
+      return { isIOS, isMacDesktop, hasNativeVibrate };
+    }
+
+    return { trigger, syncOverlay, getPlatformInfo };
   })();
 
   // ==================== TRUE WEBGPU EDR (HDR > 1.0) OVERLAY LAYER + HONEST SDR FALLBACK ====================
@@ -5662,7 +5727,17 @@ window.GAME_ASSETS = {
         var shape: f32 = 0.0;
         var boost: f32 = 1.0;
 
-        if (in.kind > 3.5) {
+        if (in.kind > 4.5) {
+          // Kind 5: Optical 4-point starburst specular glint (sun, bulbs, snow crystals, metallic thermos & chip highlights!)
+          let r2 = dot(p, p);
+          if (r2 >= 1.0) { discard; }
+          let core = exp(-r2 * 18.0);
+          let rayX = exp(-abs(p.y) * 14.0) * exp(-abs(p.x) * 3.0);
+          let rayY = exp(-abs(p.x) * 14.0) * exp(-abs(p.y) * 3.0);
+          let halo = pow(max(0.0, 1.0 - r2), 2.8) * 0.28;
+          shape = clamp(core + (rayX + rayY) * 0.56 + halo, 0.0, 1.0);
+          boost = 0.72 + core * 0.78;
+        } else if (in.kind > 3.5) {
           // Calibration bar: exact unclamped linear HDR luminance (1.0 / 2.0 / 3.0 / 4.0) with premultiplied alpha
           let a = clamp(in.alpha, 0.0, 1.0);
           let rgb = in.color * a;
@@ -5943,7 +6018,10 @@ window.GAME_ASSETS = {
         cssW = w;
         cssH = h;
         if (overlayCanvas) applyCanvasSize(overlayCanvas, cssW, cssH);
-        if (rafId === null && needsClear) clearFrame();
+        if (rafId === null) {
+          if (enabled) refreshSceneLighting();
+          else if (needsClear) clearFrame();
+        }
       };
 
       const initRect = stageEl.getBoundingClientRect();
@@ -6018,6 +6096,7 @@ window.GAME_ASSETS = {
         clearFrame();
         notifyStatus();
         if (testCanvas) mountTestCanvas(testCanvas);
+        refreshSceneLighting();
         syncAmbientState();
       } catch (err) {
         fallbackTo2D('Ошибка запуска WebGPU: ' + (err && err.message ? err.message.slice(0, 80) : 'неизвестно'));
@@ -6234,6 +6313,196 @@ window.GAME_ASSETS = {
       }
     }
 
+    // 4. Winter Fireworks in TRUE WebGPU EDR (> 1.0 linear HDR starbursts & vivid twinkling streaks!)
+    function spawnFireworkBurst(x, y, rCol, gCol, bCol, scaleMul = 1.0) {
+      if (!enabled) return;
+      const sc = getSceneInfo();
+      if (!sc.visible) return;
+
+      // Blazing photorealistic firework core flash (linear peak ~3.8–4.8) + radial shock bloom
+      pushItem({
+        kind: 0, x, y, vx: 0, vy: 0, drag: 1,
+        hw: 20 * scaleMul, hh: 20 * scaleMul, grow: 145 * scaleMul, angle: 0, extra: 0,
+        r: Math.max(2.2, rCol * 4.6),
+        g: Math.max(2.2, gCol * 4.6),
+        b: Math.max(2.2, bCol * 4.6),
+        alpha: 0.96, age: 0, maxAge: 0.34
+      });
+      pushItem({
+        kind: 2, x, y, vx: 0, vy: 0, drag: 1,
+        hw: 36 * scaleMul, hh: 36 * scaleMul, grow: 230 * scaleMul, angle: 0, extra: 0,
+        r: rCol * 3.1, g: gCol * 3.1, b: bCol * 3.1,
+        alpha: 0.52, age: 0, maxAge: 0.48
+      });
+
+      const count = 18;
+      for (let i = 0; i < count; i++) {
+        const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.16;
+        const spd = (88 + Math.random() * 92) * scaleMul;
+        const lum = 2.6 + Math.random() * 1.8; // 2.6 – 4.4 linear HDR firework sparks!
+        pushItem({
+          kind: 1,
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 14,
+          drag: 0.945,
+          hw: (9 + Math.random() * 8) * scaleMul,
+          hh: 2.0 + Math.random() * 1.1,
+          grow: 0,
+          angle: ang,
+          extra: 0,
+          r: rCol * lum,
+          g: gCol * lum,
+          b: bCol * lum,
+          alpha: 0.95,
+          age: 0,
+          maxAge: 0.52 + Math.random() * 0.44
+        });
+      }
+    }
+
+    function spawnFireworkRocket(x, y) {
+      if (!enabled) return;
+      const sc = getSceneInfo();
+      if (!sc.visible) return;
+      pushItem({
+        kind: 1, x, y, vx: 0, vy: -310, drag: 0.985,
+        hw: 14, hh: 2.4, grow: 0, angle: -Math.PI * 0.5, extra: 0,
+        r: 3.4, g: 2.8, b: 1.4,
+        alpha: 0.92, age: 0, maxAge: 0.48
+      });
+    }
+
+    // 5. Realistic Photorealistic Scene HDR Lights: Sun Bloom, Optical Glints, Lamps, Edison Bulbs & Bioreactor!
+    function packSceneHdrLights(sc, nowSec, startIdx) {
+      let c = startIdx;
+      if (cssW < 2 || cssH < 2 || !enabled) return c;
+      const loc = sc.loc || 'classic';
+      const isNight = !!sc.isNight;
+      const shimmer = (phase, amp = 0.08) => 1.0 + Math.sin(nowSec * 2.4 + phase) * amp;
+
+      if (loc === 'summer') {
+        if (!isNight) {
+          // Radiant golden afternoon sunlight streaming through upper garden pergola + realistic glass pitcher glint
+          const sunX = cssW * 0.54, sunY = cssH * 0.16;
+          if (c < MAX_INSTANCES) writeInstance(c++, sunX, sunY, cssW * 0.40, cssW * 0.28, 2.55, 2.28, 1.50, 0.28 * shimmer(0, 0.04), 0, 2.0, 0);
+          if (c < MAX_INSTANCES) writeInstance(c++, sunX, sunY, cssW * 0.14, cssW * 0.11, 3.35, 2.95, 2.05, 0.42 * shimmer(0.7, 0.05), 0, 0.0, 0);
+          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.30, cssH * 0.19, cssW * 0.19, cssW * 0.15, 2.2, 2.0, 1.35, 0.18, 0, 2.0, 0);
+          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.78, cssH * 0.22, cssW * 0.17, cssW * 0.14, 2.2, 1.98, 1.32, 0.16, 0, 2.0, 0);
+          // Glass lemonade pitcher crisp sunlight specular glint (lower-right table)
+          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.91, cssH * 0.66, 12, 12, 3.0, 2.82, 2.20, 0.56 * shimmer(2.1, 0.10), 0.22, 5.0, 0);
+        } else {
+          // Summer Night: 6 photorealistic warm tungsten Edison string-light bulbs aligned directly onto the hanging wire!
+          const bulbs = [
+            [0.175, 0.205, 0.0], [0.308, 0.224, 1.1], [0.445, 0.238, 2.2],
+            [0.585, 0.236, 3.1], [0.728, 0.220, 4.3], [0.875, 0.198, 5.4]
+          ];
+          for (let i = 0; i < bulbs.length; i++) {
+            const bx = cssW * bulbs[i][0], by = cssH * bulbs[i][1], ph = bulbs[i][2];
+            const sh = shimmer(ph, 0.06);
+            // Wide soft warm optical bloom halo + blazing spherical tungsten filament core (linear 2.8–3.6 HDR!)
+            if (c < MAX_INSTANCES) writeInstance(c++, bx, by, 38, 38, 2.55, 1.92, 0.88, 0.28 * sh, 0, 2.0, 0);
+            if (c < MAX_INSTANCES) writeInstance(c++, bx, by, 13, 13, 3.45, 2.78, 1.48, 0.72 * sh, 0, 0.0, 0);
+          }
+          // Soft warm ambient glow from the crescent moon + subtle glowing golden firefly orbs
+          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.80, cssH * 0.17, 30, 30, 2.1, 2.25, 2.55, 0.22, 0, 2.0, 0);
+          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.24, cssH * 0.53, 8, 8, 2.8, 2.4, 1.0, 0.58 * shimmer(1.6, 0.22), 0, 0.0, 0);
+          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.74, cssH * 0.47, 7.5, 7.5, 2.7, 2.3, 0.95, 0.54 * shimmer(3.8, 0.22), 0, 0.0, 0);
+        }
+      } else if (loc === 'winter') {
+        if (!isNight) {
+          // Winter Day: Crisp sunlit sky glow between snowy pines + realistic metallic thermos & snow specular glints!
+          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.17, cssW * 0.36, cssW * 0.24, 2.35, 2.48, 2.68, 0.24 * shimmer(0.3, 0.04), 0, 2.0, 0);
+          // Metallic stainless-steel thermos lid shoulder sun specular highlight
+          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.912, cssH * 0.695, 13, 13, 3.15, 3.25, 3.40, 0.62 * shimmer(1.2, 0.08), 0.25, 5.0, 0);
+          // Delicate glistening ornament & snow speculars
+          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.14, cssH * 0.44, 10, 10, 2.8, 1.65, 1.45, 0.42 * shimmer(2.0, 0.12), 0, 0.0, 0);
+          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.80, cssH * 0.43, 10, 10, 2.75, 2.45, 1.60, 0.44 * shimmer(3.5, 0.12), 0, 0.0, 0);
+          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.26, cssH * 0.78, 8, 8, 2.5, 2.8, 3.1, 0.42 * shimmer(4.4, 0.14), 0.4, 5.0, 0);
+        } else {
+          // Winter Night: Photorealistic glowing Christmas pine fairy bulbs (soft bokeh halo + hot pinpoint bulb core!)
+          const treeLights = [
+            [0.14, 0.44, 2.9, 1.05, 0.78, 0.0],
+            [0.24, 0.34, 2.9, 2.35, 1.10, 1.4],
+            [0.78, 0.43, 2.9, 2.25, 1.05, 2.5],
+            [0.87, 0.31, 1.1, 2.45, 3.15, 3.7],
+            [0.17, 0.59, 1.2, 2.55, 3.10, 4.9],
+            [0.73, 0.55, 2.9, 1.15, 0.85, 5.6]
+          ];
+          for (let i = 0; i < treeLights.length; i++) {
+            const tl = treeLights[i];
+            const sh = shimmer(tl[5], 0.10);
+            if (c < MAX_INSTANCES) writeInstance(c++, cssW * tl[0], cssH * tl[1], 24, 24, tl[2], tl[3], tl[4], 0.24 * sh, 0, 2.0, 0);
+            if (c < MAX_INSTANCES) writeInstance(c++, cssW * tl[0], cssH * tl[1], 8.5, 8.5, tl[2] * 1.18, tl[3] * 1.18, tl[4] * 1.18, 0.72 * sh, 0, 0.0, 0);
+          }
+          // Subtle moonlit metallic specular right on the steel thermos shoulder
+          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.912, cssH * 0.705, 11, 11, 2.2, 2.7, 3.2, 0.54 * shimmer(1.8, 0.08), 0.25, 5.0, 0);
+        }
+      } else if (loc === 'factory') {
+        // Factory Day & Night: Overhead industrial LED fixtures + luminous emerald bioreactor tubes + steel glint
+        const ledLum = isNight ? 2.85 : 2.35;
+        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.32, cssH * 0.12, cssW * 0.22, 26, ledLum * 0.82, ledLum * 0.98, ledLum, (isNight ? 0.32 : 0.22), 0, 2.0, 0);
+        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.68, cssH * 0.12, cssW * 0.22, 26, ledLum * 0.82, ledLum * 0.98, ledLum, (isNight ? 0.32 : 0.22), 0, 2.0, 0);
+        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.32, cssH * 0.12, 16, 10, ledLum * 1.15, ledLum * 1.2, ledLum * 1.25, 0.58 * shimmer(0.4, 0.05), 0, 0.0, 0);
+        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.68, cssH * 0.12, 16, 10, ledLum * 1.15, ledLum * 1.2, ledLum * 1.25, 0.58 * shimmer(2.1, 0.05), 0, 0.0, 0);
+        // Emerald bioreactor glass tubes on right wall
+        const bioLum = isNight ? 3.1 : 2.45;
+        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.88, cssH * 0.32, 42, 56, 0.55, bioLum, 1.25, (isNight ? 0.34 : 0.22) * shimmer(1.2, 0.08), 0, 2.0, 0);
+        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.88, cssH * 0.48, 36, 48, 0.50, bioLum * 0.92, 1.15, (isNight ? 0.30 : 0.18) * shimmer(3.0, 0.08), 0, 2.0, 0);
+        // Stainless steel workbench crisp specular glint
+        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.72, cssH * 0.84, 14, 9, 2.3, 2.85, 2.65, 0.48 * shimmer(4.1, 0.10), 0.1, 5.0, 0);
+      } else {
+        // Classic Kitchen (Day warm sunlight vs Night cozy overhead tungsten lamp)
+        if (!isNight) {
+          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.12, cssW * 0.36, cssW * 0.22, 2.45, 2.18, 1.52, 0.24 * shimmer(0.5, 0.04), 0, 2.0, 0);
+          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.11, cssW * 0.12, cssW * 0.09, 2.95, 2.65, 1.92, 0.36 * shimmer(1.1, 0.06), 0, 0.0, 0);
+        } else {
+          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.10, cssW * 0.32, cssW * 0.20, 2.85, 2.18, 1.18, 0.32 * shimmer(0.8, 0.05), 0, 2.0, 0);
+          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.09, 22, 18, 3.45, 2.75, 1.55, 0.58 * shimmer(1.8, 0.07), 0, 0.0, 0);
+        }
+      }
+
+      // Soft natural sunlight/lamp specular sheen on the upper-left curve of the live chip (zero sticker stars!)
+      if (!sc.shattering && sc.chipSize > 40) {
+        const gx = sc.chipX - sc.chipSize * 0.14;
+        const gy = sc.chipY - sc.chipSize * 0.15;
+        const gLum = isNight ? 2.05 : 2.25;
+        if (c < MAX_INSTANCES) {
+          writeInstance(
+            c++, gx, gy, sc.chipSize * 0.20, sc.chipSize * 0.16,
+            loc === 'winter' ? gLum * 0.94 : gLum,
+            gLum * 0.96,
+            loc === 'winter' ? gLum * 1.08 : gLum * 0.78,
+            (isNight ? 0.16 : 0.20) * shimmer(2.7, 0.08),
+            0, 2.0, 0
+          );
+        }
+      }
+      return c;
+    }
+
+    // Draws one crisp static frame of scene HDR sun/lamps/glints WITHOUT starting continuous rAF (0% idle battery drain!)
+    function refreshSceneLighting() {
+      if (!enabled || document.hidden || cssW < 2 || cssH < 2) return;
+      const sc = getSceneInfo();
+      if (!sc.visible) {
+        if (needsClear) clearFrame();
+        return;
+      }
+      if (rafId !== null) return; // Live animation loop already draws scene lights every frame!
+      const count = packSceneHdrLights(sc, performance.now() * 0.001, 0);
+      if (count > 0) {
+        needsClear = true;
+        if (status.backend === 'WebGPU EDR' && gpuDevice && gpuOverlayCtx) {
+          drawInstancesWebGPU(count);
+        } else {
+          drawInstances2D(count);
+        }
+      } else if (needsClear) {
+        clearFrame();
+      }
+    }
+
     function syncAmbientState() {
       if (!enabled || document.hidden) {
         stopLoop(true);
@@ -6246,6 +6515,8 @@ window.GAME_ASSETS = {
       }
       if (fxItems.length > 0 || toxSpores.length > 0 || sc.toxIntensity > 0.02) {
         ensureRunning();
+      } else {
+        refreshSceneLighting();
       }
     }
 
@@ -6257,6 +6528,7 @@ window.GAME_ASSETS = {
         stopLoop(true);
         clearFrame();
       } else {
+        refreshSceneLighting();
         syncAmbientState();
       }
       notifyStatus();
@@ -6308,7 +6580,28 @@ window.GAME_ASSETS = {
         ctx2d.translate(x, y);
         if (angle) ctx2d.rotate(angle);
 
-        if (kind > 2.5) {
+        if (kind > 4.5) {
+          // 2D fallback for 4-point optical starburst glint
+          ctx2d.globalAlpha = Math.min(0.85, a * 0.80);
+          const s = Math.max(hw, hh);
+          const grd = ctx2d.createRadialGradient(0, 0, 0, 0, 0, s);
+          grd.addColorStop(0, '#ffffff');
+          grd.addColorStop(0.32, col);
+          grd.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx2d.fillStyle = grd;
+          ctx2d.beginPath();
+          ctx2d.arc(0, 0, s * 0.65, 0, Math.PI * 2);
+          ctx2d.fill();
+          ctx2d.fillStyle = '#ffffff';
+          ctx2d.globalAlpha = Math.min(0.75, a * 0.65);
+          ctx2d.beginPath();
+          ctx2d.moveTo(0, -s); ctx2d.lineTo(s * 0.14, -s * 0.14);
+          ctx2d.lineTo(s, 0); ctx2d.lineTo(s * 0.14, s * 0.14);
+          ctx2d.lineTo(0, s); ctx2d.lineTo(-s * 0.14, s * 0.14);
+          ctx2d.lineTo(-s, 0); ctx2d.lineTo(-s * 0.14, -s * 0.14);
+          ctx2d.closePath();
+          ctx2d.fill();
+        } else if (kind > 2.5) {
           ctx2d.globalAlpha = Math.min(0.85, a * 0.72);
           ctx2d.strokeStyle = col;
           ctx2d.lineWidth = Math.max(1.5, hw * 0.08);
@@ -6392,7 +6685,8 @@ window.GAME_ASSETS = {
       lastFrameMs = nowMs;
       const nowSec = nowMs * 0.001;
 
-      let count = 0;
+      // 0. Realistic Scene HDR Lights (sun, specular glints, lamps, Edison bulbs, fairy lights, bioreactor!)
+      let count = packSceneHdrLights(sc, nowSec, 0);
 
       // 1. High-Toxicity Soft Pulsing Green HDR Aura & Rising EDR Spores (~1.5–2.2 linear luminance!)
       const toxInt = sc.toxIntensity || 0;
@@ -6661,6 +6955,9 @@ window.GAME_ASSETS = {
       init,
       spawnTap,
       spawnShatter,
+      spawnFireworkBurst,
+      spawnFireworkRocket,
+      refreshSceneLighting,
       syncAmbientState,
       setEnabled,
       stopLoop,
@@ -7722,6 +8019,7 @@ window.GAME_ASSETS = {
     }
     syncIntegrityHud();
     syncVariantAndAcidPills();
+    Haptics.syncOverlay();
   }
 
   // PHOTOREALISTIC BRITTLE MICRO-FRACTURE GENERATOR
@@ -8988,6 +9286,16 @@ window.GAME_ASSETS = {
     const maxSparks = (perfState.lite || isTouchMobile) ? 160 : 260;
     if (sceneEvent.sparks.length > maxSparks) sceneEvent.sparks.splice(0, sceneEvent.sparks.length - maxSparks);
     if (sceneEvent.skyFlashes.length > 8) sceneEvent.skyFlashes.shift();
+    // Real WebGPU EDR HDR Firework starbursts & streaks (> 1.0 linear luminance!)
+    const FW_HDR_RGB = [
+      [1.0, 0.80, 0.28], // Warm gold
+      [1.0, 0.34, 0.24], // Festive crimson
+      [0.34, 0.88, 1.0], // Ice cyan
+      [0.94, 0.42, 1.0], // Vivid violet
+      [0.36, 1.0, 0.56]  // Festive emerald
+    ];
+    const hdrCol = FW_HDR_RGB[(palIdx != null ? palIdx : 0) % FW_HDR_RGB.length];
+    HdrFxLayer.spawnFireworkBurst(bx, by, hdrCol[0], hdrCol[1], hdrCol[2], scaleMul);
     Sound.playFireworkPop();
   }
 
@@ -9330,6 +9638,7 @@ window.GAME_ASSETS = {
           vx: 0, vy: -320 - Math.random() * 120,
           pal: Math.floor(Math.random() * FW_PALETTES.length)
         });
+        HdrFxLayer.spawnFireworkRocket(tx, stageH * 0.64);
         sceneEvent.rocketTimer = (perfState.lite || isTouchMobile) ? (0.95 + Math.random() * 0.75) : (0.65 + Math.random() * 0.70);
       }
     }
@@ -10758,7 +11067,7 @@ window.GAME_ASSETS = {
       if (isCrit) {
         triggerStageShake(3.6);
       }
-      Haptics.trigger(isCrit ? 'crit' : 'tap');
+      Haptics.trigger(isCrit ? 'crit' : 'tap', true);
       if (!poppedBubble) Sound.playCrunch(isCrit, !!getActiveFlavorObj(), dmgRatio, sog, state.currentChip);
       spawnTapFX(x, y, gain, isCrit, gotDiamond);
       syncIntegrityHud();
@@ -10774,9 +11083,13 @@ window.GAME_ASSETS = {
     }
   }
 
-  canvas.addEventListener('pointerdown', (e) => {
+  // Stage-level pointer listeners handle BOTH #fx-canvas AND native iOS #stage-haptic-overlay (<label for="ios-haptic-switch">)!
+  // Crucially: do NOT call e.preventDefault() when tapping #stage-haptic-overlay on iOS, or Safari suppresses Taptic Engine!
+  stageWrap.addEventListener('pointerdown', (e) => {
     if (activeTab !== 'game') return;
-    e.preventDefault();
+    if (e.target && e.target.closest && e.target.closest('button')) return;
+    const isIosHapticLabel = e.target && e.target.id === 'stage-haptic-overlay';
+    if (!isIosHapticLabel) e.preventDefault();
     Sound.ensureCtx();
 
     // Interactive Summer Baby Raccoon tap -> rolls adorably onto his back & wiggles paws!
@@ -10797,8 +11110,8 @@ window.GAME_ASSETS = {
         burntSwipe.startY = e.clientY;
         burntSwipe.dragX = 0;
         burntSwipe.dragY = 0;
-        if (canvas.setPointerCapture) {
-          try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+        if (stageWrap.setPointerCapture) {
+          try { stageWrap.setPointerCapture(e.pointerId); } catch (_) {}
         }
       }
       return;
@@ -10807,7 +11120,7 @@ window.GAME_ASSETS = {
     handleChipTap(e.clientX, e.clientY);
   });
 
-  canvas.addEventListener('pointermove', (e) => {
+  stageWrap.addEventListener('pointermove', (e) => {
     if (!burntSwipe.active || e.pointerId !== burntSwipe.pointerId) return;
     if (chipState.variant !== 'burnt' || chipState.flicking) {
       burntSwipe.active = false;
@@ -10840,8 +11153,8 @@ window.GAME_ASSETS = {
       }
     }
   }
-  canvas.addEventListener('pointerup', finishBurntPointer);
-  canvas.addEventListener('pointercancel', () => {
+  stageWrap.addEventListener('pointerup', finishBurntPointer);
+  stageWrap.addEventListener('pointercancel', () => {
     burntSwipe.active = false;
     burntSwipe.dragX = 0;
     burntSwipe.dragY = 0;
@@ -13583,6 +13896,7 @@ window.GAME_ASSETS = {
     else if (tab === 'admin') renderAdmin();
 
     syncHudAndStatuses();
+    Haptics.syncOverlay();
     HdrFxLayer.syncAmbientState();
   }
 
@@ -13683,6 +13997,7 @@ window.GAME_ASSETS = {
       }
     }
     chipBufDirty = true;
+    HdrFxLayer.refreshSceneLighting();
   }
 
   /* ---- Top-Right Store: Locations Marketplace + Fast-Start Diamond Packs ---- */
@@ -14127,11 +14442,15 @@ window.GAME_ASSETS = {
                 <span>Тактильный отклик</span>
                 <span class="hdr-pill-badge ${state.hapticsEnabled !== false ? 'on' : ''}" id="haptics-mode-pill">${state.hapticsEnabled !== false ? 'ВКЛ' : 'ВЫКЛ'}</span>
               </div>
-              <div class="setting-desc">Виброотклик (Taptic Engine / Haptics) при каждом тапе, крите и взрыве чипсы.</div>
+              <div class="setting-desc">Нативный Taptic Engine на iPhone (Safari / PWA) и вибрация на Android при тапах, критах и взрывах чипсы.${Haptics.getPlatformInfo().isMacDesktop ? ' На macOS / MacBook браузер Safari не предоставляет веб-API для виброотклика трекпада.' : ''}</div>
             </div>
           </div>
           <button class="lg-switch ${state.hapticsEnabled !== false ? 'on' : ''}" id="settings-haptics-toggle" type="button" role="switch" aria-checked="${state.hapticsEnabled !== false}" aria-label="Тактильный отклик"></button>
         </div>
+        <label class="hdr-test-btn" id="haptics-test-btn" for="ios-haptic-switch" role="button" tabindex="0">
+          <span>📳 Проверить виброотклик</span>
+          <span>Нажать</span>
+        </label>
       </div>
 
       <div class="section-label">Данные и прогресс</div>
@@ -14147,7 +14466,7 @@ window.GAME_ASSETS = {
       </div>
 
       <div class="settings-footer-card" id="settings-footer-info">
-        <div class="settings-footer-ver">ХРУСТИМ! • Версия 0.6.1 beta</div>
+        <div class="settings-footer-ver">ХРУСТИМ! • Версия 0.6.4 beta</div>
         <div class="settings-footer-p3">✨ HDR (${hdrSt.backend}) • Display-P3</div>
         <div class="settings-footer-meta">
           ${p3HwLabel}<br>
@@ -14233,6 +14552,7 @@ window.GAME_ASSETS = {
 
     document.getElementById('settings-haptics-toggle').addEventListener('click', () => {
       state.hapticsEnabled = state.hapticsEnabled === false ? true : false;
+      Haptics.syncOverlay();
       if (state.hapticsEnabled) Haptics.trigger('ui');
       Sound.ensureCtx();
       if (state.soundEnabled) Sound.playCoin();
@@ -14240,6 +14560,22 @@ window.GAME_ASSETS = {
       renderSettings();
       showToast(state.hapticsEnabled ? '📳 Тактильный отклик включён!' : 'Тактильный отклик выключен', state.hapticsEnabled ? 'green' : '');
     });
+
+    const hapTestBtn = document.getElementById('haptics-test-btn');
+    if (hapTestBtn) {
+      hapTestBtn.addEventListener('click', () => {
+        Sound.ensureCtx();
+        const pi = Haptics.getPlatformInfo();
+        if (pi.hasNativeVibrate) {
+          try { navigator.vibrate([16, 22, 24]); } catch (_) {}
+          showToast('📳 Импульс вибрации отправлен!', 'green');
+        } else if (pi.isIOS) {
+          showToast('📳 Taptic Engine сработал (проверь «Системные тактильные сигналы» в iOS)', 'green');
+        } else {
+          showToast('ℹ️ На macOS / MacBook браузер не даёт доступ к виброотклику трекпада', '');
+        }
+      });
+    }
 
     document.getElementById('settings-reset-btn').addEventListener('click', () => {
       Sound.ensureCtx();
@@ -15074,7 +15410,7 @@ window.GAME_ASSETS = {
         spInfoIcon.textContent = 'ℹ️';
         spInfoTitle.textContent = 'О игре «ХРУСТИМ!»';
         spInfoBody.innerHTML = `
-          <div>Версия <b>0.6.1 beta</b> — картофельный кликер с физикой соусов, трещин, мини-взрывами чипсов, ударными волнами, активным енотом, 4 локациями и HDR Display-P3.</div>
+          <div>Версия <b>0.6.4 beta</b> — картофельный кликер с физикой соусов, трещин, мини-взрывами чипсов, активным енотом, 4 локациями и настоящим WebGPU EDR HDR освещением.</div>
           <div style="margin-top:6px;opacity:0.85">Автосохранение работает локально на вашем устройстве.</div>
         `;
       }
@@ -15107,6 +15443,8 @@ window.GAME_ASSETS = {
       const bobNow = Math.sin(performance.now() * 0.0023) * 4.0;
       return {
         visible,
+        loc: state.currentLocation || 'classic',
+        isNight: effectiveColorMode === 'dark',
         toxIntensity,
         overdrive: od,
         chipX: chipCX + phys.offX + burntSwipe.dragX,
@@ -15116,6 +15454,7 @@ window.GAME_ASSETS = {
       };
     }
   );
+  Haptics.syncOverlay();
   resetChipIntegrity(false);
   seedSurfaceFluids(false);
   syncSoundIcon();
