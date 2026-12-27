@@ -1,5 +1,5 @@
 /* ХРУСТИМ! Offline-First Service Worker (GitHub Pages + iOS Safari PWA compatible) */
-const CACHE_NAME = 'hrustim-pwa-v0.6.5-polish';
+const CACHE_NAME = 'hrustim-pwa-v0.6.6-beta-r2';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -42,11 +42,10 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Navigation / index.html: Network-First so GitHub Pages updates arrive immediately when online,
-  // with instant offline cache fallback when in Airplane Mode / subway!
+  // Navigation / index.html: Network-First with cache:'no-cache' so GitHub Pages updates bypass Safari's 10-min HTTP cache!
   if (req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html')) {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
