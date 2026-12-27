@@ -1317,6 +1317,17 @@
     transform: translateZ(0);
   }
 
+  /* True WebGPU EDR / HDR Special-Effects Overlay (ZERO CSS fake glow/filter/mix-blend-mode, strictly non-interactive!) */
+  #hdr-fx-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2;
+    pointer-events: none;
+    display: block;
+  }
+
   /* Sleek Liquid Glass Combo Pill floating on stage (display:none when hidden -> ZERO idle CABackdropLayer!) */
   .combo-pill {
     position: absolute;
@@ -3680,6 +3691,136 @@
     }
   }
 
+  /* ==================== HDR (WebGPU EDR) DIAGNOSTIC & CALIBRATION TEST UI ==================== */
+  .hdr-backend-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 9.5px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    border: 1px solid rgba(255, 210, 120, 0.38);
+    background: rgba(255, 190, 72, 0.16);
+    color: #ffe29e;
+  }
+
+  .hdr-backend-badge.edr {
+    border-color: rgba(110, 240, 255, 0.62);
+    background: rgba(24, 152, 198, 0.28);
+    color: #b8f8ff;
+  }
+
+  .hdr-test-btn {
+    width: 100%;
+    margin-top: 8px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 245, 225, 0.24);
+    background: linear-gradient(160deg, rgba(255, 248, 234, 0.14), rgba(20, 16, 12, 0.44));
+    color: #fff4dd;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .hdr-test-btn:active { transform: scale(0.98); }
+
+  .hdr-test-panel {
+    margin-top: 8px;
+    padding: 10px;
+    border-radius: 14px;
+    background: #0b0d12;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .hdr-diag-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+    color: #d6deea;
+    flex-wrap: wrap;
+  }
+
+  .hdr-diag-reason {
+    font-size: 10.5px;
+    line-height: 1.35;
+    color: #f6c982;
+    background: rgba(255, 178, 64, 0.10);
+    border: 1px solid rgba(255, 178, 64, 0.24);
+    border-radius: 9px;
+    padding: 5px 8px;
+  }
+
+  .hdr-cal-grid {
+    display: grid;
+    grid-template-columns: 1fr 4fr;
+    gap: 6px;
+    align-items: stretch;
+  }
+
+  .hdr-sdr-swatch {
+    height: 54px;
+    border-radius: 8px;
+    background: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 4px;
+  }
+
+  .hdr-sdr-swatch span {
+    font-size: 9px;
+    font-weight: 900;
+    color: #16181e;
+    letter-spacing: 0.02em;
+  }
+
+  .hdr-webgpu-wrap {
+    height: 54px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    background: #000000;
+    position: relative;
+  }
+
+  #hdr-test-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+  }
+
+  .hdr-cal-labels {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+    text-align: center;
+    font-size: 10px;
+    font-weight: 800;
+    color: #c2ccd9;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hdr-cal-hint {
+    font-size: 10px;
+    line-height: 1.35;
+    color: #9ba7b8;
+  }
+
   /* ==================== LIVE LIQUID GLASS PERFORMANCE HUD OVERLAY ==================== */
   .perf-hud {
     position: absolute;
@@ -4292,6 +4433,7 @@
   <main class="stage-wrap" id="stage-wrap">
     <img id="vol-light-img" alt="" aria-hidden="true">
     <canvas id="fx-canvas"></canvas>
+    <canvas id="hdr-fx-layer" aria-hidden="true"></canvas>
     <div class="combo-pill" id="combo-pill">🔥 КОМБО x1</div>
     <div class="variant-pill" id="variant-pill">
       <span id="variant-pill-text"></span>
@@ -4805,7 +4947,8 @@ window.GAME_ASSETS = {
       currentLocation: 'classic',
       unlockedLocations: ['classic'],
       colorScheme: 'auto', // 'auto' | 'light' | 'dark'
-      hdrEnabled: true,    // HDR + Display-P3 permanently active by default
+      hdrEnabled: true,    // Wide-gamut Display-P3 UI profile
+      hdrEffectsEnabled: true, // True WebGPU EDR HDR special-effects overlay (with SDR fallback)
       targetFps: 120,      // Working 60 / 120 FPS refresh rate selector
       perfHudEnabled: false,
       hapticsEnabled: true, // Tactile haptic feedback on iOS Taptic Engine & Android vibrate
@@ -4855,7 +4998,8 @@ window.GAME_ASSETS = {
         if (!LOCATIONS.some(l => l.id === state.currentLocation) || !state.unlockedLocations.includes(state.currentLocation)) {
           state.currentLocation = 'classic';
         }
-        state.hdrEnabled = true; // HDR + Display-P3 always enabled by default
+        state.hdrEnabled = true; // Wide-gamut Display-P3 profile
+        state.hdrEffectsEnabled = state.hdrEffectsEnabled === undefined ? true : !!state.hdrEffectsEnabled;
         state.targetFps = (Number(state.targetFps) === 60) ? 60 : 120;
         state.perfHudEnabled = !!state.perfHudEnabled;
         state.hapticsEnabled = state.hapticsEnabled === undefined ? true : !!state.hapticsEnabled;
@@ -5449,6 +5593,1084 @@ window.GAME_ASSETS = {
 
     return { trigger };
   })();
+
+  // ==================== TRUE WEBGPU EDR (HDR > 1.0) OVERLAY LAYER + HONEST SDR FALLBACK ====================
+  const HdrFxLayer = (() => {
+    const MAX_INSTANCES = 360;
+    const FLOATS_PER_INST = 12; // 3 x vec4<f32> = 48 bytes
+    const WGSL_SHADER = `
+      struct Uniforms {
+        viewport: vec2<f32>,
+        _pad: vec2<f32>,
+      };
+
+      @group(0) @binding(0) var<uniform> u: Uniforms;
+
+      struct VsIn {
+        @builtin(vertex_index) vid: u32,
+        @location(0) posSize: vec4<f32>,
+        @location(1) colorAlpha: vec4<f32>,
+        @location(2) params: vec4<f32>,
+      };
+
+      struct VsOut {
+        @builtin(position) clipPos: vec4<f32>,
+        @location(0) local: vec2<f32>,
+        @location(1) color: vec3<f32>,
+        @location(2) alpha: f32,
+        @location(3) kind: f32,
+        @location(4) extra: f32,
+      };
+
+      @vertex
+      fn vs_main(in: VsIn) -> VsOut {
+        var corners = array<vec2<f32>, 6>(
+          vec2<f32>(-1.0, -1.0),
+          vec2<f32>( 1.0, -1.0),
+          vec2<f32>(-1.0,  1.0),
+          vec2<f32>(-1.0,  1.0),
+          vec2<f32>( 1.0, -1.0),
+          vec2<f32>( 1.0,  1.0)
+        );
+        let c = corners[in.vid];
+        let scaled = c * in.posSize.zw;
+        let ca = cos(in.params.x);
+        let sa = sin(in.params.x);
+        let rot = vec2<f32>(
+          scaled.x * ca - scaled.y * sa,
+          scaled.x * sa + scaled.y * ca
+        );
+        let px = in.posSize.xy + rot;
+        let ndc = vec2<f32>(
+          (px.x / max(u.viewport.x, 1.0)) * 2.0 - 1.0,
+          1.0 - (px.y / max(u.viewport.y, 1.0)) * 2.0
+        );
+
+        var out: VsOut;
+        out.clipPos = vec4<f32>(ndc, 0.0, 1.0);
+        out.local = c;
+        out.color = in.colorAlpha.rgb;
+        out.alpha = in.colorAlpha.a;
+        out.kind = in.params.y;
+        out.extra = in.params.z;
+        return out;
+      }
+
+      @fragment
+      fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
+        let p = in.local;
+        var shape: f32 = 0.0;
+        var boost: f32 = 1.0;
+
+        if (in.kind > 3.5) {
+          // Calibration bar: exact unclamped linear HDR luminance (1.0 / 2.0 / 3.0 / 4.0) with premultiplied alpha
+          let a = clamp(in.alpha, 0.0, 1.0);
+          let rgb = in.color * a;
+          return vec4<f32>(rgb, a);
+        } else if (in.kind > 2.5) {
+          // Expanding HDR energy shockwave ring (d*d avoids WGSL pow(negative) NaN on Apple Metal!)
+          let r = length(p);
+          let thickness = max(0.06, in.extra);
+          let d = (r - 0.78) / thickness;
+          let band = exp(-(d * d));
+          let edgeMask = 1.0 - smoothstep(0.92, 1.0, r);
+          shape = band * edgeMask;
+        } else if (in.kind > 1.5) {
+          // Soft pulsing toxic green HDR aura / spore orb
+          let r2 = dot(p, p);
+          if (r2 >= 1.0) { discard; }
+          shape = pow(max(0.0, 1.0 - r2), 2.1);
+        } else if (in.kind > 0.5) {
+          // Directional HDR spark streak with blazing core
+          let r2 = dot(p, p);
+          if (r2 >= 1.0) { discard; }
+          let core = exp(-r2 * 6.4);
+          let tail = pow(max(0.0, 1.0 - r2), 1.8) * 0.44;
+          shape = clamp(core + tail, 0.0, 1.0);
+          boost = 0.72 + core * 0.62;
+        } else {
+          // Radial HDR flash / explosion core impulse
+          let r2 = dot(p, p);
+          if (r2 >= 1.0) { discard; }
+          let hotCore = exp(-r2 * 5.0);
+          let halo = pow(max(0.0, 1.0 - r2), 2.4) * 0.52;
+          shape = clamp(hotCore + halo, 0.0, 1.0);
+          boost = 0.66 + hotCore * 0.68;
+        }
+
+        let a = clamp(shape * in.alpha, 0.0, 1.0);
+        if (a < 0.001) { discard; }
+        // Strict premultiplied alpha (rgb *= a) WITHOUT clamping RGB to 1.0 -> passes >1.0 into EDR buffer!
+        let rgb = (in.color * boost) * a;
+        return vec4<f32>(rgb, a);
+      }
+    `;
+
+    const status = {
+      backend: 'SDR fallback', // 'WebGPU EDR' | 'SDR fallback'
+      ready: false,
+      colorSpace: 'srgb',
+      format: '2d-sdr',
+      toneMapping: 'standard',
+      fallbackReason: 'Инициализация WebGPU...',
+      dpr: 1
+    };
+
+    let overlayCanvas = null;
+    let stageEl = null;
+    let resizeObs = null;
+    let cssW = 0;
+    let cssH = 0;
+    let curDpr = 1;
+
+    // Shared WebGPU resources (reused cleanly by both #hdr-fx-layer and #hdr-test-canvas)
+    let gpuDevice = null;
+    let gpuOverlayCtx = null;
+    let sharedBgLayout = null;
+    let overlayPipeline = null;
+    let calPipeline = null;
+    let uniformBuf = null;
+    let uniformBindGroup = null;
+    let instanceBuf = null;
+    const instanceData = new Float32Array(MAX_INSTANCES * FLOATS_PER_INST);
+    const uniformData = new Float32Array(4);
+
+    // Canvas 2D SDR fallback context
+    let ctx2d = null;
+
+    // On-demand rAF loop state (completely stops when idle to prevent battery drain / heat!)
+    let rafId = null;
+    let lastFrameMs = 0;
+    let needsClear = false;
+    let toxMoteAcc = 0;
+    let enabled = true;
+    let getSceneCtxFn = null;
+    const statusListeners = [];
+
+    // Transient HDR particle pools (tap flashes, CRIT/shatter sparks, shockwaves, toxic spores)
+    const fxItems = [];
+    const toxSpores = [];
+
+    // Settings "Тест HDR" calibration canvas state
+    let testCanvas = null;
+    let testGpuCtx = null;
+    let testCtx2d = null;
+    let testUniformBuf = null;
+    let testUniformBG = null;
+    let testInstBuf = null;
+    let testResizeObs = null;
+
+    function notifyStatus() {
+      for (const fn of statusListeners) {
+        try { fn(getStatus()); } catch (_) {}
+      }
+    }
+
+    function replaceCanvasFresh(oldCanvas) {
+      if (!oldCanvas || !oldCanvas.parentNode) return oldCanvas;
+      const fresh = document.createElement('canvas');
+      if (oldCanvas.id) fresh.id = oldCanvas.id;
+      if (oldCanvas.className) fresh.className = oldCanvas.className;
+      if (oldCanvas.hasAttribute('aria-hidden')) fresh.setAttribute('aria-hidden', oldCanvas.getAttribute('aria-hidden'));
+      oldCanvas.parentNode.replaceChild(fresh, oldCanvas);
+      return fresh;
+    }
+
+    function configureWebGpuCanvas(targetCanvas, device, preferredSpace) {
+      if (targetCanvas.width < 2) targetCanvas.width = 2;
+      if (targetCanvas.height < 2) targetCanvas.height = 2;
+      const ctx = targetCanvas.getContext('webgpu');
+      if (!ctx) return { ok: false, reason: 'canvas.getContext("webgpu") вернул null' };
+
+      const trySpaces = preferredSpace ? [preferredSpace] : ['display-p3', 'srgb'];
+      let chosenSpace = null;
+      let lastErr = '';
+
+      for (const cs of trySpaces) {
+        try {
+          ctx.configure({
+            device,
+            format: 'rgba16float',
+            alphaMode: 'premultiplied',
+            toneMapping: { mode: 'extended' },
+            colorSpace: cs
+          });
+          chosenSpace = cs;
+          break;
+        } catch (err) {
+          lastErr = (err && err.message) ? String(err.message) : 'конфигурация отклонена';
+        }
+      }
+
+      if (!chosenSpace) {
+        return {
+          ok: false,
+          reason: 'rgba16float / extended toneMapping не поддерживается' + (lastErr ? ' (' + lastErr.slice(0, 72) + ')' : '')
+        };
+      }
+
+      if (typeof ctx.getConfiguration === 'function') {
+        try {
+          const cfg = ctx.getConfiguration();
+          if (!cfg || cfg.format !== 'rgba16float') {
+            return { ok: false, reason: 'Swapchain не применил формат rgba16float' };
+          }
+          if (!cfg.toneMapping || cfg.toneMapping.mode !== 'extended') {
+            return { ok: false, reason: 'Браузер не поддержал toneMapping: extended (EDR)' };
+          }
+          chosenSpace = cfg.colorSpace || chosenSpace;
+        } catch (_) {}
+      }
+
+      return { ok: true, ctx, colorSpace: chosenSpace };
+    }
+
+    function applyCanvasSize(c, w, h) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      curDpr = dpr;
+      status.dpr = Number(dpr.toFixed(2));
+      const bw = Math.max(1, Math.round(w * dpr));
+      const bh = Math.max(1, Math.round(h * dpr));
+      if (c.width !== bw || c.height !== bh) {
+        c.width = bw;
+        c.height = bh;
+      }
+      if (ctx2d) {
+        ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+    }
+
+    function fallbackTo2D(reason) {
+      gpuOverlayCtx = null;
+      status.backend = 'SDR fallback';
+      status.format = '2d-sdr';
+      status.toneMapping = 'standard';
+      status.colorSpace = 'srgb';
+      status.fallbackReason = reason || 'WebGPU EDR недоступен';
+      status.ready = true;
+
+      if (overlayCanvas) {
+        // Replace canvas node cleanly in case getContext('webgpu') already locked it!
+        let c2 = null;
+        try { c2 = overlayCanvas.getContext('2d'); } catch (_) {}
+        if (!c2) {
+          overlayCanvas = replaceCanvasFresh(overlayCanvas);
+          try { c2 = overlayCanvas.getContext('2d'); } catch (_) {}
+        }
+        ctx2d = c2;
+        if (cssW > 0 && cssH > 0) applyCanvasSize(overlayCanvas, cssW, cssH);
+      }
+      notifyStatus();
+      if (testCanvas) renderTestCanvasNow();
+    }
+
+    function createPipelines(device) {
+      const shaderMod = device.createShaderModule({ code: WGSL_SHADER });
+      const bgLayout = device.createBindGroupLayout({
+        entries: [{
+          binding: 0,
+          visibility: GPUShaderStage.VERTEX,
+          buffer: { type: 'uniform' }
+        }]
+      });
+      sharedBgLayout = bgLayout;
+      const pipeLayout = device.createPipelineLayout({ bindGroupLayouts: [bgLayout] });
+
+      const vertexState = {
+        module: shaderMod,
+        entryPoint: 'vs_main',
+        buffers: [{
+          arrayStride: FLOATS_PER_INST * 4,
+          stepMode: 'instance',
+          attributes: [
+            { shaderLocation: 0, offset: 0, format: 'float32x4' },
+            { shaderLocation: 1, offset: 16, format: 'float32x4' },
+            { shaderLocation: 2, offset: 32, format: 'float32x4' }
+          ]
+        }]
+      };
+
+      overlayPipeline = device.createRenderPipeline({
+        layout: pipeLayout,
+        vertex: vertexState,
+        fragment: {
+          module: shaderMod,
+          entryPoint: 'fs_main',
+          targets: [{
+            format: 'rgba16float',
+            blend: {
+              color: { srcFactor: 'one', dstFactor: 'one', operation: 'add' },
+              alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' }
+            }
+          }]
+        },
+        primitive: { topology: 'triangle-list' }
+      });
+
+      calPipeline = device.createRenderPipeline({
+        layout: pipeLayout,
+        vertex: vertexState,
+        fragment: {
+          module: shaderMod,
+          entryPoint: 'fs_main',
+          targets: [{ format: 'rgba16float' }]
+        },
+        primitive: { topology: 'triangle-list' }
+      });
+
+      uniformBuf = device.createBuffer({
+        size: 16,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+      });
+      uniformBindGroup = device.createBindGroup({
+        layout: bgLayout,
+        entries: [{ binding: 0, resource: { buffer: uniformBuf } }]
+      });
+      instanceBuf = device.createBuffer({
+        size: MAX_INSTANCES * FLOATS_PER_INST * 4,
+        usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST
+      });
+    }
+
+    async function init(canvasEl, containerEl, sceneCtxProvider) {
+      overlayCanvas = canvasEl;
+      stageEl = containerEl;
+      getSceneCtxFn = sceneCtxProvider;
+      if (!overlayCanvas || !stageEl) return;
+
+      const updateSizeFromRect = (w, h) => {
+        if (!w || !h || w < 2 || h < 2) return;
+        cssW = w;
+        cssH = h;
+        if (overlayCanvas) applyCanvasSize(overlayCanvas, cssW, cssH);
+        if (rafId === null && needsClear) clearFrame();
+      };
+
+      const initRect = stageEl.getBoundingClientRect();
+      updateSizeFromRect(initRect.width, initRect.height);
+
+      if (typeof ResizeObserver !== 'undefined') {
+        resizeObs = new ResizeObserver((entries) => {
+          for (const ent of entries) {
+            const r = ent.contentRect;
+            updateSizeFromRect(r.width, r.height);
+          }
+        });
+        resizeObs.observe(stageEl);
+      } else {
+        window.addEventListener('resize', () => {
+          const r = stageEl.getBoundingClientRect();
+          updateSizeFromRect(r.width, r.height);
+        });
+      }
+
+      if (typeof navigator === 'undefined' || !navigator.gpu) {
+        fallbackTo2D('WebGPU (navigator.gpu) недоступен в этом браузере');
+        return;
+      }
+
+      try {
+        let adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+        if (!adapter) adapter = await navigator.gpu.requestAdapter();
+        if (!adapter) {
+          fallbackTo2D('WebGPU адаптер не найден на устройстве');
+          return;
+        }
+        const device = await adapter.requestDevice();
+        if (!device) {
+          fallbackTo2D('Не удалось инициализировать WebGPU устройство');
+          return;
+        }
+
+        const cfgRes = configureWebGpuCanvas(overlayCanvas, device, null);
+        if (!cfgRes.ok) {
+          fallbackTo2D(cfgRes.reason);
+          return;
+        }
+
+        gpuDevice = device;
+        gpuOverlayCtx = cfgRes.ctx;
+        createPipelines(device);
+
+        device.lost.then(() => {
+          if (status.backend === 'WebGPU EDR') {
+            gpuDevice = null;
+            fallbackTo2D('WebGPU контекст был сброшен системой');
+          }
+        }).catch(() => {});
+        try {
+          device.addEventListener('uncapturederror', (ev) => {
+            if (status.backend === 'WebGPU EDR') {
+              const msg = ev && ev.error && ev.error.message ? ev.error.message.slice(0, 72) : 'WebGPU validation error';
+              fallbackTo2D('WebGPU ошибка: ' + msg);
+            }
+          });
+        } catch (_) {}
+
+        status.backend = 'WebGPU EDR';
+        status.format = 'rgba16float';
+        status.toneMapping = 'extended';
+        status.colorSpace = cfgRes.colorSpace;
+        status.fallbackReason = '';
+        status.ready = true;
+
+        if (cssW > 0 && cssH > 0) applyCanvasSize(overlayCanvas, cssW, cssH);
+        clearFrame();
+        notifyStatus();
+        if (testCanvas) mountTestCanvas(testCanvas);
+        syncAmbientState();
+      } catch (err) {
+        fallbackTo2D('Ошибка запуска WebGPU: ' + (err && err.message ? err.message.slice(0, 80) : 'неизвестно'));
+      }
+    }
+
+    function getSceneInfo() {
+      if (typeof getSceneCtxFn === 'function') return getSceneCtxFn();
+      return { visible: false, toxIntensity: 0, overdrive: false, chipX: cssW * 0.5, chipY: cssH * 0.5, chipSize: 220, shattering: false };
+    }
+
+    function clearFrame() {
+      if (!overlayCanvas || cssW < 2 || cssH < 2 || overlayCanvas.width < 2 || overlayCanvas.height < 2) return;
+      if (status.backend === 'WebGPU EDR' && gpuDevice && gpuOverlayCtx) {
+        try {
+          const tex = gpuOverlayCtx.getCurrentTexture();
+          const enc = gpuDevice.createCommandEncoder();
+          const pass = enc.beginRenderPass({
+            colorAttachments: [{
+              view: tex.createView(),
+              clearValue: { r: 0, g: 0, b: 0, a: 0 },
+              loadOp: 'clear',
+              storeOp: 'store'
+            }]
+          });
+          pass.end();
+          gpuDevice.queue.submit([enc.finish()]);
+          needsClear = false;
+        } catch (_) {}
+      } else if (ctx2d) {
+        ctx2d.clearRect(0, 0, cssW, cssH);
+        needsClear = false;
+      }
+    }
+
+    function stopLoop(doClear = true) {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      if (doClear && needsClear) clearFrame();
+    }
+
+    function ensureRunning() {
+      if (!enabled || document.hidden) return;
+      const sc = getSceneInfo();
+      if (!sc.visible) return;
+      if (rafId === null) {
+        lastFrameMs = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+    }
+
+    function pushItem(item) {
+      if (!enabled) return;
+      if (fxItems.length >= MAX_INSTANCES - 48) {
+        fxItems.shift();
+      }
+      fxItems.push(item);
+      ensureRunning();
+    }
+
+    // 1. Tap flash & crisp sparks (linear HDR peaks ~2.0–3.5 for 150–300ms)
+    // 2. CRIT impulse & golden sparks (linear HDR peaks ~3.0–5.0 with snappy decay)
+    function spawnTap(x, y, isCrit = false, overdrive = false) {
+      if (!enabled) return;
+      const sc = getSceneInfo();
+      if (!sc.visible) return;
+
+      if (isCrit) {
+        // CRIT blazing core impulse (peak ~4.2) + HDR ring (peak ~3.4) + golden directional sparks (peaks ~3.2–4.8)
+        pushItem({
+          kind: 0, x, y, vx: 0, vy: 0, drag: 1,
+          hw: 24, hh: 24, grow: 260, angle: 0, extra: 0,
+          r: overdrive ? 1.35 : 4.3,
+          g: overdrive ? 4.4 : 3.4,
+          b: overdrive ? 1.65 : 1.15,
+          alpha: 0.94, age: 0, maxAge: 0.24
+        });
+        pushItem({
+          kind: 3, x, y, vx: 0, vy: 0, drag: 1,
+          hw: 14, hh: 14, grow: 320, angle: 0, extra: 0.14,
+          r: overdrive ? 1.2 : 3.6,
+          g: overdrive ? 3.8 : 2.9,
+          b: overdrive ? 1.5 : 1.0,
+          alpha: 0.85, age: 0, maxAge: 0.28
+        });
+        const count = 15;
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.34;
+          const spd = 210 + Math.random() * 290;
+          const lum = 3.2 + Math.random() * 1.6; // 3.2 – 4.8 linear HDR!
+          pushItem({
+            kind: 1,
+            x: x + Math.cos(ang) * 4,
+            y: y + Math.sin(ang) * 4,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            drag: 0.90,
+            hw: 11 + Math.random() * 9,
+            hh: 2.3 + Math.random() * 1.4,
+            grow: 0,
+            angle: ang,
+            extra: 0,
+            r: overdrive ? lum * 0.32 : lum,
+            g: overdrive ? lum : lum * (0.72 + Math.random() * 0.16),
+            b: overdrive ? lum * 0.40 : lum * 0.24,
+            alpha: 0.96,
+            age: 0,
+            maxAge: 0.24 + Math.random() * 0.14
+          });
+        }
+      } else {
+        // Regular tap short flash (peak ~2.6, 175ms) + directional sparks (peaks ~2.1–3.4, 180–285ms)
+        pushItem({
+          kind: 0, x, y, vx: 0, vy: 0, drag: 1,
+          hw: 16, hh: 16, grow: 190, angle: 0, extra: 0,
+          r: overdrive ? 0.95 : 2.65,
+          g: overdrive ? 2.85 : 2.28,
+          b: overdrive ? 1.15 : 1.48,
+          alpha: 0.88, age: 0, maxAge: 0.175
+        });
+        pushItem({
+          kind: 3, x, y, vx: 0, vy: 0, drag: 1,
+          hw: 10, hh: 10, grow: 230, angle: 0, extra: 0.12,
+          r: overdrive ? 0.85 : 2.25,
+          g: overdrive ? 2.45 : 2.05,
+          b: overdrive ? 1.05 : 1.55,
+          alpha: 0.62, age: 0, maxAge: 0.21
+        });
+        const count = 8;
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.52;
+          const spd = 155 + Math.random() * 215;
+          const lum = 2.1 + Math.random() * 1.35; // 2.1 – 3.45 linear HDR!
+          pushItem({
+            kind: 1,
+            x: x + Math.cos(ang) * 3,
+            y: y + Math.sin(ang) * 3,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            drag: 0.91,
+            hw: 8 + Math.random() * 7,
+            hh: 1.9 + Math.random() * 1.1,
+            grow: 0,
+            angle: ang,
+            extra: 0,
+            r: overdrive ? lum * 0.34 : lum,
+            g: overdrive ? lum : lum * (0.78 + Math.random() * 0.14),
+            b: overdrive ? lum * 0.42 : lum * 0.36,
+            alpha: 0.92,
+            age: 0,
+            maxAge: 0.18 + Math.random() * 0.11
+          });
+        }
+      }
+    }
+
+    // 3. Full Chip Destruction (0% HP): explosive 3.0–5.0 HDR impulse + golden spark shower!
+    function spawnShatter(x, y, overdrive = false) {
+      if (!enabled) return;
+      const sc = getSceneInfo();
+      if (!sc.visible) return;
+
+      pushItem({
+        kind: 0, x, y, vx: 0, vy: 0, drag: 1,
+        hw: 36, hh: 36, grow: 420, angle: 0, extra: 0,
+        r: overdrive ? 1.6 : 5.0,
+        g: overdrive ? 4.9 : 4.0,
+        b: overdrive ? 1.9 : 1.55,
+        alpha: 0.98, age: 0, maxAge: 0.30
+      });
+      pushItem({
+        kind: 3, x, y, vx: 0, vy: 0, drag: 1,
+        hw: 18, hh: 18, grow: 520, angle: 0, extra: 0.15,
+        r: overdrive ? 1.3 : 4.2,
+        g: overdrive ? 4.2 : 3.3,
+        b: overdrive ? 1.6 : 1.1,
+        alpha: 0.92, age: 0, maxAge: 0.34
+      });
+      pushItem({
+        kind: 3, x, y, vx: 0, vy: 0, drag: 1,
+        hw: 10, hh: 10, grow: 340, angle: 0, extra: 0.12,
+        r: overdrive ? 1.1 : 3.4,
+        g: overdrive ? 3.5 : 2.8,
+        b: overdrive ? 1.35 : 1.2,
+        alpha: 0.78, age: 0, maxAge: 0.28
+      });
+
+      const count = 24;
+      for (let i = 0; i < count; i++) {
+        const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.28;
+        const spd = 230 + Math.random() * 340;
+        const lum = 3.2 + Math.random() * 1.8; // 3.2 – 5.0 linear HDR!
+        pushItem({
+          kind: 1,
+          x: x + Math.cos(ang) * (6 + Math.random() * 14),
+          y: y + Math.sin(ang) * (6 + Math.random() * 14),
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 30,
+          drag: 0.905,
+          hw: 12 + Math.random() * 12,
+          hh: 2.4 + Math.random() * 1.6,
+          grow: 0,
+          angle: ang,
+          extra: 0,
+          r: overdrive ? lum * 0.30 : lum,
+          g: overdrive ? lum : lum * (0.70 + Math.random() * 0.18),
+          b: overdrive ? lum * 0.38 : lum * 0.20,
+          alpha: 0.98,
+          age: 0,
+          maxAge: 0.28 + Math.random() * 0.18
+        });
+      }
+    }
+
+    function syncAmbientState() {
+      if (!enabled || document.hidden) {
+        stopLoop(true);
+        return;
+      }
+      const sc = getSceneInfo();
+      if (!sc.visible) {
+        stopLoop(true);
+        return;
+      }
+      if (fxItems.length > 0 || toxSpores.length > 0 || sc.toxIntensity > 0.02) {
+        ensureRunning();
+      }
+    }
+
+    function setEnabled(val) {
+      enabled = !!val;
+      if (!enabled) {
+        fxItems.length = 0;
+        toxSpores.length = 0;
+        stopLoop(true);
+        clearFrame();
+      } else {
+        syncAmbientState();
+      }
+      notifyStatus();
+    }
+
+    function writeInstance(idx, x, y, hw, hh, r, g, b, a, angle, kind, extra) {
+      const o = idx * FLOATS_PER_INST;
+      instanceData[o + 0] = x;
+      instanceData[o + 1] = y;
+      instanceData[o + 2] = hw;
+      instanceData[o + 3] = hh;
+      instanceData[o + 4] = r;
+      instanceData[o + 5] = g;
+      instanceData[o + 6] = b;
+      instanceData[o + 7] = a;
+      instanceData[o + 8] = angle;
+      instanceData[o + 9] = kind;
+      instanceData[o + 10] = extra;
+      instanceData[o + 11] = 0;
+    }
+
+    function drawInstances2D(count) {
+      if (!ctx2d || cssW < 2 || cssH < 2) return;
+      ctx2d.clearRect(0, 0, cssW, cssH);
+      if (count <= 0) return;
+
+      ctx2d.save();
+      ctx2d.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < count; i++) {
+        const o = i * FLOATS_PER_INST;
+        const x = instanceData[o + 0];
+        const y = instanceData[o + 1];
+        const hw = instanceData[o + 2];
+        const hh = instanceData[o + 3];
+        // Clean tone-map into SDR [0..255] preserving warm gold / toxic green hue
+        const rIn = instanceData[o + 4];
+        const gIn = instanceData[o + 5];
+        const bIn = instanceData[o + 6];
+        const a = instanceData[o + 7];
+        const angle = instanceData[o + 8];
+        const kind = instanceData[o + 9];
+        const maxC = Math.max(1.0, rIn, gIn, bIn);
+        const cr = Math.min(255, Math.round((rIn / maxC) * 255));
+        const cg = Math.min(255, Math.round((gIn / maxC) * 255));
+        const cb = Math.min(255, Math.round((bIn / maxC) * 255));
+        const col = `rgb(${cr},${cg},${cb})`;
+
+        ctx2d.save();
+        ctx2d.translate(x, y);
+        if (angle) ctx2d.rotate(angle);
+
+        if (kind > 2.5) {
+          ctx2d.globalAlpha = Math.min(0.85, a * 0.72);
+          ctx2d.strokeStyle = col;
+          ctx2d.lineWidth = Math.max(1.5, hw * 0.08);
+          ctx2d.beginPath();
+          ctx2d.arc(0, 0, hw * 0.78, 0, Math.PI * 2);
+          ctx2d.stroke();
+        } else if (kind > 0.5 && kind < 1.5) {
+          ctx2d.globalAlpha = Math.min(0.95, a);
+          const grd = ctx2d.createRadialGradient(0, 0, 0, 0, 0, hw);
+          grd.addColorStop(0, '#ffffff');
+          grd.addColorStop(0.45, col);
+          grd.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx2d.fillStyle = grd;
+          ctx2d.scale(1, hh / Math.max(1, hw));
+          ctx2d.beginPath();
+          ctx2d.arc(0, 0, hw, 0, Math.PI * 2);
+          ctx2d.fill();
+        } else {
+          ctx2d.globalAlpha = Math.min(0.85, a * (kind > 1.5 ? 0.55 : 0.75));
+          const rad = Math.max(hw, hh);
+          const grd = ctx2d.createRadialGradient(0, 0, 0, 0, 0, rad);
+          grd.addColorStop(0, kind > 1.5 ? col : '#ffffff');
+          grd.addColorStop(0.38, col);
+          grd.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx2d.fillStyle = grd;
+          ctx2d.beginPath();
+          ctx2d.arc(0, 0, rad, 0, Math.PI * 2);
+          ctx2d.fill();
+        }
+        ctx2d.restore();
+      }
+      ctx2d.restore();
+    }
+
+    function drawInstancesWebGPU(count) {
+      if (!gpuDevice || !gpuOverlayCtx || !overlayPipeline) return;
+      if (cssW < 2 || cssH < 2 || overlayCanvas.width < 2 || overlayCanvas.height < 2) return;
+      try {
+        uniformData[0] = cssW;
+        uniformData[1] = cssH;
+        gpuDevice.queue.writeBuffer(uniformBuf, 0, uniformData);
+        if (count > 0) {
+          gpuDevice.queue.writeBuffer(instanceBuf, 0, instanceData.subarray(0, count * FLOATS_PER_INST));
+        }
+
+        const tex = gpuOverlayCtx.getCurrentTexture();
+        const enc = gpuDevice.createCommandEncoder();
+        const pass = enc.beginRenderPass({
+          colorAttachments: [{
+            view: tex.createView(),
+            clearValue: { r: 0, g: 0, b: 0, a: 0 },
+            loadOp: 'clear',
+            storeOp: 'store'
+          }]
+        });
+        if (count > 0) {
+          pass.setPipeline(overlayPipeline);
+          pass.setBindGroup(0, uniformBindGroup);
+          pass.setVertexBuffer(0, instanceBuf);
+          pass.draw(6, count, 0, 0);
+        }
+        pass.end();
+        gpuDevice.queue.submit([enc.finish()]);
+      } catch (_) {}
+    }
+
+    function tick(nowMs) {
+      rafId = null;
+      if (!enabled || document.hidden) {
+        stopLoop(true);
+        return;
+      }
+
+      const sc = getSceneInfo();
+      if (!sc.visible) {
+        stopLoop(true);
+        return;
+      }
+
+      const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastFrameMs) / 1000));
+      lastFrameMs = nowMs;
+      const nowSec = nowMs * 0.001;
+
+      let count = 0;
+
+      // 1. High-Toxicity Soft Pulsing Green HDR Aura & Rising EDR Spores (~1.5–2.2 linear luminance!)
+      const toxInt = sc.toxIntensity || 0;
+      if (toxInt > 0.02 && !sc.shattering) {
+        const pulse = 0.5 + 0.5 * Math.sin(nowSec * (sc.overdrive ? 5.2 : 3.1));
+        const auraLum = 1.5 + toxInt * 0.7; // 1.5 -> 2.2 linear HDR!
+        const auraRad = sc.chipSize * (0.56 + 0.14 * toxInt + 0.05 * pulse);
+        if (count < MAX_INSTANCES) {
+          writeInstance(
+            count++,
+            sc.chipX, sc.chipY,
+            auraRad, auraRad * 0.94,
+            0.22 * auraLum, 1.0 * auraLum, 0.34 * auraLum,
+            (0.11 + 0.14 * toxInt) * (0.78 + 0.22 * pulse),
+            0, 2.0, 0
+          );
+        }
+        // Subtle orbiting toxic HDR rim wisps that intensify toward 100% toxicity
+        const wispCount = sc.overdrive ? 4 : (toxInt > 0.65 ? 3 : 2);
+        for (let w = 0; w < wispCount && count < MAX_INSTANCES; w++) {
+          const wa = nowSec * (1.2 + w * 0.35) + (w / wispCount) * Math.PI * 2;
+          const wr = sc.chipSize * (0.34 + 0.05 * Math.sin(nowSec * 2.4 + w));
+          const wLum = 1.55 + toxInt * 0.65;
+          writeInstance(
+            count++,
+            sc.chipX + Math.cos(wa) * wr,
+            sc.chipY + Math.sin(wa) * wr * 0.86,
+            24 + 14 * toxInt, 24 + 14 * toxInt,
+            0.28 * wLum, 1.0 * wLum, 0.38 * wLum,
+            (0.14 + 0.12 * toxInt) * (0.72 + 0.28 * Math.sin(nowSec * 4.5 + w)),
+            0, 2.0, 0
+          );
+        }
+        // Spawn gentle buoyant green HDR spores around chip
+        toxMoteAcc += dt * (4 + toxInt * 12);
+        while (toxMoteAcc >= 1 && toxSpores.length < 22) {
+          toxMoteAcc -= 1;
+          const ang = Math.random() * Math.PI * 2;
+          const dist = sc.chipSize * (0.18 + Math.random() * 0.30);
+          toxSpores.push({
+            x: sc.chipX + Math.cos(ang) * dist,
+            y: sc.chipY + Math.sin(ang) * dist * 0.85,
+            vx: (Math.random() - 0.5) * 26,
+            vy: -(24 + Math.random() * 44),
+            rad: 5.5 + Math.random() * 8.5,
+            lum: 1.5 + toxInt * 0.72,
+            age: 0,
+            maxAge: 0.75 + Math.random() * 0.55
+          });
+        }
+      }
+
+      // Step & pack toxic HDR spores
+      for (let i = toxSpores.length - 1; i >= 0; i--) {
+        const sp = toxSpores[i];
+        sp.age += dt;
+        if (sp.age >= sp.maxAge) { toxSpores.splice(i, 1); continue; }
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+        const p = sp.age / sp.maxAge;
+        const fade = Math.sin(p * Math.PI);
+        if (count < MAX_INSTANCES) {
+          writeInstance(
+            count++,
+            sp.x, sp.y, sp.rad, sp.rad,
+            0.25 * sp.lum, 1.0 * sp.lum, 0.36 * sp.lum,
+            fade * 0.62,
+            0, 2.0, 0
+          );
+        }
+      }
+
+      // 2. Step & pack transient tap flashes, directional sparks & shatter HDR shockwaves
+      for (let i = fxItems.length - 1; i >= 0; i--) {
+        const it = fxItems[i];
+        it.age += dt;
+        if (it.age >= it.maxAge) { fxItems.splice(i, 1); continue; }
+        const p = it.age / it.maxAge;
+        if (it.vx || it.vy) {
+          const damp = Math.pow(it.drag || 0.92, dt * 60);
+          it.vx *= damp;
+          it.vy = it.vy * damp + (it.kind === 1 ? 260 * dt : 0);
+          it.x += it.vx * dt;
+          it.y += it.vy * dt;
+          if (it.kind === 1) it.angle = Math.atan2(it.vy, it.vx);
+        }
+        const hw = it.hw + (it.grow || 0) * (1 - Math.pow(1 - p, 2.4)) * it.maxAge;
+        const hh = it.kind === 1 ? it.hh * (1 - p * 0.45) : (it.hh + (it.grow || 0) * (1 - Math.pow(1 - p, 2.4)) * it.maxAge);
+        const fade = Math.pow(1 - p, it.kind === 0 ? 1.75 : (it.kind === 3 ? 1.5 : 1.35));
+        if (count < MAX_INSTANCES) {
+          writeInstance(
+            count++,
+            it.x, it.y, hw, hh,
+            it.r, it.g, it.b,
+            it.alpha * fade,
+            it.angle, it.kind, it.extra
+          );
+        }
+      }
+
+      if (count > 0) {
+        needsClear = true;
+        if (status.backend === 'WebGPU EDR' && gpuDevice && gpuOverlayCtx) {
+          drawInstancesWebGPU(count);
+        } else {
+          drawInstances2D(count);
+        }
+      } else if (needsClear) {
+        clearFrame();
+      }
+
+      // IDLE SHUTDOWN: Stop requestAnimationFrame completely when zero particles/aura remain!
+      if (fxItems.length > 0 || toxSpores.length > 0 || (sc.toxIntensity || 0) > 0.02) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        rafId = null;
+      }
+    }
+
+    // ==================== SETTINGS "ТЕСТ HDR" (1.0 / 2.0 / 3.0 / 4.0 CALIBRATION BARS) ====================
+    function renderTestCanvasNow() {
+      if (!testCanvas) return;
+      const rect = testCanvas.getBoundingClientRect();
+      const w = Math.max(160, Math.round(rect.width || 240));
+      const h = Math.max(40, Math.round(rect.height || 54));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const bw = Math.round(w * dpr);
+      const bh = Math.round(h * dpr);
+      if (testCanvas.width !== bw || testCanvas.height !== bh) {
+        testCanvas.width = bw;
+        testCanvas.height = bh;
+      }
+
+      const levels = [1.0, 2.0, 3.0, 4.0];
+      if (status.backend === 'WebGPU EDR' && gpuDevice && testGpuCtx && calPipeline) {
+        try {
+          const uArr = new Float32Array([w, h, 0, 0]);
+          gpuDevice.queue.writeBuffer(testUniformBuf, 0, uArr);
+          const gap = 2;
+          const barW = (w - gap * 3) / 4;
+          const calData = new Float32Array(4 * FLOATS_PER_INST);
+          for (let i = 0; i < 4; i++) {
+            const L = levels[i];
+            const cx = i * (barW + gap) + barW * 0.5;
+            const o = i * FLOATS_PER_INST;
+            calData[o + 0] = cx;
+            calData[o + 1] = h * 0.5;
+            calData[o + 2] = barW * 0.5;
+            calData[o + 3] = h * 0.5;
+            calData[o + 4] = L; // Exact linear HDR value (1.0, 2.0, 3.0, 4.0)
+            calData[o + 5] = L;
+            calData[o + 6] = L;
+            calData[o + 7] = 1.0;
+            calData[o + 8] = 0;
+            calData[o + 9] = 4.0; // kind 4 = solid calibration bar
+            calData[o + 10] = 0;
+            calData[o + 11] = 0;
+          }
+          gpuDevice.queue.writeBuffer(testInstBuf, 0, calData);
+
+          const tex = testGpuCtx.getCurrentTexture();
+          const enc = gpuDevice.createCommandEncoder();
+          const pass = enc.beginRenderPass({
+            colorAttachments: [{
+              view: tex.createView(),
+              clearValue: { r: 0.04, g: 0.05, b: 0.07, a: 1 },
+              loadOp: 'clear',
+              storeOp: 'store'
+            }]
+          });
+          pass.setPipeline(calPipeline);
+          pass.setBindGroup(0, testUniformBG);
+          pass.setVertexBuffer(0, testInstBuf);
+          pass.draw(6, 4, 0, 0);
+          pass.end();
+          gpuDevice.queue.submit([enc.finish()]);
+          return;
+        } catch (_) {}
+      }
+
+      // Honest SDR Canvas 2D fallback rendering (clamped to #FFFFFF at 1.0 — never fakes brightness!)
+      if (!testCtx2d) {
+        try { testCtx2d = testCanvas.getContext('2d'); } catch (_) {}
+        if (!testCtx2d) {
+          testCanvas = replaceCanvasFresh(testCanvas);
+          try { testCtx2d = testCanvas.getContext('2d'); } catch (_) {}
+        }
+      }
+      if (!testCtx2d) return;
+      testCtx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      testCtx2d.fillStyle = '#0b0d12';
+      testCtx2d.fillRect(0, 0, w, h);
+      const gap = 2;
+      const barW = (w - gap * 3) / 4;
+      for (let i = 0; i < 4; i++) {
+        const x = i * (barW + gap);
+        testCtx2d.fillStyle = '#ffffff';
+        testCtx2d.fillRect(x, 0, barW, h);
+        testCtx2d.fillStyle = 'rgba(20, 24, 34, 0.72)';
+        testCtx2d.font = '800 9px -apple-system, BlinkMacSystemFont, sans-serif';
+        testCtx2d.textAlign = 'center';
+        testCtx2d.fillText(i === 0 ? '1.0' : 'SDR clip', x + barW * 0.5, h - 6);
+      }
+    }
+
+    function unmountTestCanvas() {
+      if (testResizeObs) { testResizeObs.disconnect(); testResizeObs = null; }
+      testCanvas = null;
+      testGpuCtx = null;
+      testCtx2d = null;
+    }
+
+    function mountTestCanvas(el) {
+      unmountTestCanvas();
+      if (!el) return;
+      testCanvas = el;
+
+      if (status.backend === 'WebGPU EDR' && gpuDevice && calPipeline) {
+        const res = configureWebGpuCanvas(testCanvas, gpuDevice, status.colorSpace);
+        if (res.ok) {
+          testGpuCtx = res.ctx;
+          if (!testUniformBuf) {
+            testUniformBuf = gpuDevice.createBuffer({
+              size: 16,
+              usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+            });
+            testUniformBG = gpuDevice.createBindGroup({
+              layout: sharedBgLayout || calPipeline.getBindGroupLayout(0),
+              entries: [{ binding: 0, resource: { buffer: testUniformBuf } }]
+            });
+            testInstBuf = gpuDevice.createBuffer({
+              size: 4 * FLOATS_PER_INST * 4,
+              usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST
+            });
+          }
+        }
+      }
+
+      if (typeof ResizeObserver !== 'undefined') {
+        testResizeObs = new ResizeObserver(() => renderTestCanvasNow());
+        testResizeObs.observe(testCanvas);
+      }
+      renderTestCanvasNow();
+    }
+
+    function getStatus() {
+      return {
+        backend: status.backend,
+        ready: status.ready,
+        enabled,
+        colorSpace: status.colorSpace,
+        format: status.format,
+        toneMapping: status.toneMapping,
+        fallbackReason: status.fallbackReason,
+        dpr: status.dpr,
+        running: rafId !== null,
+        activeCount: fxItems.length + toxSpores.length
+      };
+    }
+
+    function onStatusChange(fn) {
+      if (typeof fn === 'function') statusListeners.push(fn);
+    }
+
+    return {
+      init,
+      spawnTap,
+      spawnShatter,
+      syncAmbientState,
+      setEnabled,
+      stopLoop,
+      mountTestCanvas,
+      unmountTestCanvas,
+      getStatus,
+      onStatusChange
+    };
+  })();
+  window.__HRUSTIM_HDR__ = HdrFxLayer;
 
   function getActiveFlavorObj() {
     if (!state.activeSauce) return null;
@@ -8878,6 +10100,7 @@ window.GAME_ASSETS = {
 
     triggerStageShake(6.8);
     Haptics.trigger('shatter');
+    HdrFxLayer.spawnShatter(blastX, blastY, overdrive);
     Sound.playShatter(chipState.sogginess);
     syncIntegrityHud();
     saveState();
@@ -8890,6 +10113,9 @@ window.GAME_ASSETS = {
     const overdrive = isOverdriveActive();
     const toxLvl = overdrive ? 1 : Math.max(getActiveToxinObj() ? 0.45 : 0, state.toxicity / 100);
     const sog = chipState.sogginess;
+
+    // True WebGPU EDR HDR tap flash & directional spark burst (linear peaks 2.0–3.5 tap / 3.0–5.0 CRIT!)
+    HdrFxLayer.spawnTap(x, y, isCrit, overdrive);
 
     // Translucent expanding shockwave rings radiating directly from tap point (x, y)!
     const baseMaxR = (isCrit ? 88 : 66) + tier * 11;
@@ -9191,6 +10417,7 @@ window.GAME_ASSETS = {
     state.totalCoinsEarned += acidBonus;
     state.chipsBroken = (state.chipsBroken || 0) + 1;
     displayedCoins = state.coins;
+    HdrFxLayer.spawnShatter(chipCX, chipCY, true);
 
     // Erupt dense neon-green corrosive vapor + sizzling acid drips!
     for (let i = 0; i < 16; i++) {
@@ -11935,6 +13162,9 @@ window.GAME_ASSETS = {
     if (!activeTx && !isOverdriveActive() && state.toxicity > 0 && state.toxicity < 100) {
       state.toxicity = Math.max(0, state.toxicity - 0.6 * dt);
     }
+    if (state.toxicity >= 35 || activeTx || isOverdriveActive()) {
+      HdrFxLayer.syncAmbientState();
+    }
 
     const dps = getPassiveDps();
     if (dps > 0) {
@@ -12344,6 +13574,7 @@ window.GAME_ASSETS = {
     sheetLayer.classList.toggle('has-open', isOpen);
     gameShell.classList.toggle('sheet-open', isOpen);
 
+    if (tab !== 'settings') HdrFxLayer.unmountTestCanvas();
     if (tab === 'shop') renderShop();
     else if (tab === 'flavors') renderFlavors();
     else if (tab === 'toxins') renderToxins();
@@ -12352,6 +13583,7 @@ window.GAME_ASSETS = {
     else if (tab === 'admin') renderAdmin();
 
     syncHudAndStatuses();
+    HdrFxLayer.syncAmbientState();
   }
 
   /* ---- Full-Game Location Theme, Light/Dark/Auto Mode & HDR Pipeline Applier ---- */
@@ -12686,11 +13918,15 @@ window.GAME_ASSETS = {
     syncHudAndStatuses();
   }
 
-  /* ---- Settings Tab: HDR Mode, Audio & Confirmed Progress Reset ---- */
+  /* ---- Settings Tab: HDR (WebGPU EDR), Theme, Refresh Rate, Audio & Confirmed Progress Reset ---- */
   const settingsBody = document.getElementById('settings-body');
   const confirmResetModal = document.getElementById('confirm-reset-modal');
   const resetCancelBtn = document.getElementById('reset-cancel-btn');
   const resetConfirmBtn = document.getElementById('reset-confirm-btn');
+  let hdrTestOpen = false;
+  HdrFxLayer.onStatusChange(() => {
+    if (activeTab === 'settings') renderSettings();
+  });
 
   function openResetModal() {
     confirmResetModal.classList.add('open');
@@ -12714,6 +13950,7 @@ window.GAME_ASSETS = {
     spiceBubbles.length = 0;
     try { localStorage.removeItem(SAVE_KEY); } catch (_) {}
     applyThemeAndHdr(true);
+    HdrFxLayer.setEnabled(state.hdrEffectsEnabled !== false);
     resetChipIntegrity(false);
     syncSoundIcon();
     saveState();
@@ -12748,6 +13985,36 @@ window.GAME_ASSETS = {
       ? 'Display-P3 + HDR активен аппаратно'
       : (hwP3Display ? 'Широкий охват Display-P3 + HDR' : 'Профиль HDR + Display-P3 активен');
     const devResLabel = `${deviceMetrics.cssW}×${deviceMetrics.cssH} (${deviceMetrics.physW}×${deviceMetrics.physH} @${deviceMetrics.dpr}x)`;
+    const hdrFxOn = state.hdrEffectsEnabled !== false;
+    const hdrSt = HdrFxLayer.getStatus();
+    const isEdr = hdrSt.backend === 'WebGPU EDR';
+    const hdrMetaLine = isEdr
+      ? `WebGPU • ${hdrSt.format} • ${hdrSt.toneMapping} • ${hdrSt.colorSpace} • DPR ${hdrSt.dpr}x`
+      : `Canvas 2D SDR • DPR ${hdrSt.dpr}x`;
+    const hdrTestHtml = hdrTestOpen ? `
+        <div class="hdr-test-panel" id="hdr-test-panel">
+          <div class="hdr-diag-line">
+            <span>Активный бэкенд:</span>
+            <span class="hdr-backend-badge ${isEdr ? 'edr' : ''}" id="hdr-test-backend-label">${hdrSt.backend}</span>
+          </div>
+          <div class="hdr-diag-line" style="font-size:10px;color:#9eb0c8">
+            <span>Профиль: ${isEdr ? `${hdrSt.format} • extended • ${hdrSt.colorSpace}` : 'Canvas 2D (SDR 8-bit)'}</span>
+            <span>DPR: ${hdrSt.dpr}x</span>
+          </div>
+          ${!isEdr && hdrSt.fallbackReason ? `<div class="hdr-diag-reason" id="hdr-diag-reason">Причина фолбэка: ${hdrSt.fallbackReason}</div>` : ''}
+          <div class="hdr-cal-grid">
+            <div class="hdr-sdr-swatch" id="hdr-sdr-swatch" title="Чистый SDR #FFFFFF"><span>#FFFFFF</span></div>
+            <div class="hdr-webgpu-wrap"><canvas id="hdr-test-canvas" aria-label="Полосы яркости WebGPU 1.0, 2.0, 3.0, 4.0"></canvas></div>
+          </div>
+          <div class="hdr-cal-labels">
+            <span>SDR</span><span>1.0</span><span>2.0</span><span>3.0</span><span>4.0</span>
+          </div>
+          <div class="hdr-cal-hint">
+            ${isEdr
+              ? 'На XDR / ProMotion экране полосы 2.0, 3.0 и 4.0 светятся заметно ярче чистого SDR-белого #FFFFFF слева.'
+              : 'Сейчас активен SDR-фолбэк: браузер ограничивает белый на уровне 1.0 (#FFFFFF), поэтому все полосы одинаковой яркости.'}
+          </div>
+        </div>` : '';
 
     settingsBody.innerHTML = `
       <div class="section-label">Оформление и время суток</div>
@@ -12811,6 +14078,32 @@ window.GAME_ASSETS = {
         </div>
       </div>
 
+      <div class="section-label">HDR-эффекты (WebGPU EDR)</div>
+      <div class="setting-card" id="hdr-fx-setting-card">
+        <div class="setting-row">
+          <div class="setting-left">
+            <div class="item-icon-box">✨</div>
+            <div style="min-width:0">
+              <div class="setting-title">
+                <span>HDR-эффекты</span>
+                <span class="hdr-pill-badge ${hdrFxOn ? 'on' : ''}" id="hdr-fx-mode-pill">${hdrFxOn ? 'ВКЛ' : 'ВЫКЛ'}</span>
+              </div>
+              <div class="setting-desc">Отдельный WebGPU-слой (rgba16float, extended EDR) для сверхъярких вспышек тапов, золотых искр крита/взрыва и зелёной ауры токсичности.</div>
+            </div>
+          </div>
+          <button class="lg-switch ${hdrFxOn ? 'on' : ''}" id="settings-hdr-fx-toggle" type="button" role="switch" aria-checked="${hdrFxOn}" aria-label="HDR-эффекты"></button>
+        </div>
+        <div class="hdr-hw-meta">
+          <span class="hdr-backend-badge ${isEdr ? 'edr' : ''}" id="hdr-backend-badge">${hdrSt.backend}</span>
+          <span style="color:#c8d8ec">${hdrMetaLine}</span>
+        </div>
+        <button class="hdr-test-btn" id="hdr-test-toggle-btn" type="button" aria-expanded="${hdrTestOpen}">
+          <span>🧪 Тест HDR (SDR #FFFFFF vs 1.0–4.0)</span>
+          <span>${hdrTestOpen ? '▲ Скрыть' : '▼ Открыть'}</span>
+        </button>
+        ${hdrTestHtml}
+      </div>
+
       <div class="section-label">Звук и тактильный отклик</div>
       <div class="setting-card">
         <div class="setting-row">
@@ -12855,7 +14148,7 @@ window.GAME_ASSETS = {
 
       <div class="settings-footer-card" id="settings-footer-info">
         <div class="settings-footer-ver">ХРУСТИМ! • Версия 0.6.1 beta</div>
-        <div class="settings-footer-p3">✨ HDR включён по умолчанию • Display-P3</div>
+        <div class="settings-footer-p3">✨ HDR (${hdrSt.backend}) • Display-P3</div>
         <div class="settings-footer-meta">
           ${p3HwLabel}<br>
           Экран: ${devResLabel}${isTouchMobile ? ' • Mobile GPU Boost' : ''}
@@ -12904,6 +14197,31 @@ window.GAME_ASSETS = {
       renderSettings();
       showToast(state.perfHudEnabled ? '📊 HUD производительности включён!' : 'HUD производительности скрыт', state.perfHudEnabled ? 'green' : '');
     });
+
+    document.getElementById('settings-hdr-fx-toggle').addEventListener('click', () => {
+      Sound.ensureCtx();
+      state.hdrEffectsEnabled = state.hdrEffectsEnabled === false ? true : false;
+      HdrFxLayer.setEnabled(state.hdrEffectsEnabled);
+      if (state.soundEnabled) Sound.playCoin();
+      Haptics.trigger('ui');
+      saveState();
+      renderSettings();
+      showToast(state.hdrEffectsEnabled ? '✨ HDR-эффекты включены!' : 'HDR-эффекты отключены', state.hdrEffectsEnabled ? 'green' : '');
+    });
+
+    document.getElementById('hdr-test-toggle-btn').addEventListener('click', () => {
+      Sound.ensureCtx();
+      hdrTestOpen = !hdrTestOpen;
+      if (state.soundEnabled) Sound.playCoin();
+      renderSettings();
+    });
+
+    if (hdrTestOpen) {
+      const tc = document.getElementById('hdr-test-canvas');
+      if (tc) HdrFxLayer.mountTestCanvas(tc);
+    } else {
+      HdrFxLayer.unmountTestCanvas();
+    }
 
     document.getElementById('settings-sound-toggle').addEventListener('click', () => {
       state.soundEnabled = !state.soundEnabled;
@@ -13300,6 +14618,7 @@ window.GAME_ASSETS = {
     }
     renderToxins();
     syncHudAndStatuses();
+    HdrFxLayer.syncAmbientState();
     saveState();
   }
 
@@ -13313,6 +14632,7 @@ window.GAME_ASSETS = {
     showToast('☢️ ТОКСИЧНЫЙ ОВЕРДРАЙВ x25 на 30 секунд!', 'green');
     saveState();
     switchTab('game');
+    HdrFxLayer.syncAmbientState();
   }
 
   function useAntidote(currency) {
@@ -13335,6 +14655,7 @@ window.GAME_ASSETS = {
     showToast('💉 Антидот сработал! Токсичность 0%, штрафы сняты', 'green');
     renderToxins();
     syncHudAndStatuses();
+    HdrFxLayer.syncAmbientState();
     saveState();
   }
 
@@ -13700,7 +15021,10 @@ window.GAME_ASSETS = {
     Sound.ensureCtx();
     Sound.playCrunch(false, false, 0, 0, state.currentChip);
     splashEl.classList.add('hidden');
-    setTimeout(() => { splashEl.style.display = 'none'; }, 350);
+    setTimeout(() => {
+      splashEl.style.display = 'none';
+      HdrFxLayer.syncAmbientState();
+    }, 350);
   }
 
   document.getElementById('splash-btn').addEventListener('click', (e) => {
@@ -13766,6 +15090,32 @@ window.GAME_ASSETS = {
   const urlParams = new URLSearchParams(window.location.search);
   loadState();
   applyThemeAndHdr(true);
+  HdrFxLayer.setEnabled(state.hdrEffectsEnabled !== false);
+  HdrFxLayer.init(
+    document.getElementById('hdr-fx-layer'),
+    stageWrap,
+    () => {
+      const splashOpen = elSplashScreen && !elSplashScreen.classList.contains('hidden') && elSplashScreen.style.display !== 'none';
+      const visible = activeTab === 'game' && !splashOpen && !document.hidden;
+      const od = isOverdriveActive();
+      const hasTox = !!getActiveToxinObj();
+      let toxIntensity = 0;
+      if (od) toxIntensity = 1.0;
+      else if (state.toxicity >= 35 || hasTox) {
+        toxIntensity = Math.max(hasTox ? 0.35 : 0, Math.min(1, (state.toxicity - 25) / 75));
+      }
+      const bobNow = Math.sin(performance.now() * 0.0023) * 4.0;
+      return {
+        visible,
+        toxIntensity,
+        overdrive: od,
+        chipX: chipCX + phys.offX + burntSwipe.dragX,
+        chipY: chipCY + bobNow + phys.offY + burntSwipe.dragY,
+        chipSize,
+        shattering: chipState.shattering || chipState.flicking
+      };
+    }
+  );
   resetChipIntegrity(false);
   seedSurfaceFluids(false);
   syncSoundIcon();
@@ -14064,6 +15414,9 @@ window.GAME_ASSETS = {
   }
 
   const initTab = urlParams.get('tab');
+  if (urlParams.get('openHdrTest') === '1') {
+    hdrTestOpen = true;
+  }
   if (initTab && ['game', 'shop', 'flavors', 'toxins', 'store', 'settings', 'admin'].includes(initTab)) {
     if (urlParams.get('unlockAdmin') === '1') adminUnlocked = true;
     switchTab(initTab);
@@ -14076,6 +15429,7 @@ window.GAME_ASSETS = {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       saveState();
+      HdrFxLayer.stopLoop(true);
     } else {
       Sound.ensureCtx();
       if (perfState.rafPaused) {
@@ -14083,6 +15437,7 @@ window.GAME_ASSETS = {
         lastTick = performance.now();
         requestAnimationFrame(renderFrame);
       }
+      HdrFxLayer.syncAmbientState();
       requestAnimationFrame(() => syncDeviceViewport(false));
     }
   });

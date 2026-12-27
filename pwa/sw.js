@@ -1,5 +1,5 @@
 /* ХРУСТИМ! Offline-First Service Worker (GitHub Pages + iOS Safari PWA compatible) */
-const CACHE_NAME = 'hrustim-pwa-v0.6.1-beta';
+const CACHE_NAME = 'hrustim-pwa-v0.6.1-hdr';
 const PRECACHE_URLS = [
   './',
   './index.html',
