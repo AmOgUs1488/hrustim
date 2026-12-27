@@ -702,13 +702,20 @@
     color: #daf2ec;
   }
 
-  /* Store 3-column sub-tabs (Locations, Coins-for-Diamonds, Diamond Packs) */
+  /* Store 4-column sub-tabs (Locations, Coins-for-Diamonds, Diamond Packs, Raccoon Accessories) */
   .store-sub-tabs {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 5px;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
     padding: 8px 10px 4px;
     flex-shrink: 0;
+  }
+
+  .store-sub-tabs .sub-tab {
+    font-size: 10.5px;
+    padding: 7px 3px;
+    white-space: nowrap;
+    letter-spacing: -0.01em;
   }
 
   .coin-buy-btn {
@@ -1026,9 +1033,9 @@
     margin: 26px auto 12px;
     padding: 28px 18px;
     border-radius: 22px;
-    background: linear-gradient(155deg, rgba(255, 248, 236, 0.12), rgba(30, 14, 7, 0.46));
-    border: 1px solid rgba(255, 244, 224, 0.24);
-    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.26);
+    background: linear-gradient(155deg, rgba(255, 250, 240, 0.14), rgba(18, 20, 30, 0.56));
+    border: 1px solid rgba(255, 248, 232, 0.28);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.30), 0 8px 22px rgba(0, 0, 0, 0.24);
     text-align: center;
     display: flex;
     flex-direction: column;
@@ -1037,24 +1044,25 @@
   }
 
   .empty-sheet-icon {
-    font-size: 36px;
+    font-size: 38px;
     line-height: 1;
-    opacity: 0.85;
+    opacity: 0.92;
     filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.38));
   }
 
   .empty-sheet-title {
     font-size: 14.5px;
     font-weight: 900;
-    color: #fff5e2;
+    color: #fff7e8;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
   }
 
   .empty-sheet-desc {
     font-size: 11.5px;
     font-weight: 600;
-    color: #cdb69a;
-    line-height: 1.4;
-    max-width: 240px;
+    color: rgba(236, 224, 208, 0.88);
+    line-height: 1.45;
+    max-width: 256px;
   }
 
   /* ==================== LIQUID GLASS STATUS / BUFF CARDS ==================== */
@@ -4624,6 +4632,7 @@
         <button class="sub-tab active" data-store-cat="locations" type="button">🗺️ Локации</button>
         <button class="sub-tab" data-store-cat="coins" type="button">🪙 Валюта</button>
         <button class="sub-tab" data-store-cat="diamonds" type="button">💎 Алмазы</button>
+        <button class="sub-tab" data-store-cat="raccoon" type="button">🦝 Енот</button>
       </div>
       <div class="sheet-body" id="store-body"></div>
     </section>
@@ -5659,9 +5668,135 @@ window.GAME_ASSETS = {
       });
     }
 
+    function playThermosTwist(opening) {
+      if (!state.soundEnabled) return;
+      const c = ensureCtx();
+      if (!c) return;
+      const t = c.currentTime;
+      // Metallic screw-cap thread squeak + soft warm steam whoosh when opening
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(opening ? 480 : 720, t);
+      o.frequency.exponentialRampToValueAtTime(opening ? 760 : 410, t + 0.14);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.075, t + 0.025);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      o.connect(g).connect(c.destination);
+      o.start(t);
+      o.stop(t + 0.18);
+
+      if (opening && noiseBuf) {
+        const src = c.createBufferSource();
+        src.buffer = noiseBuf;
+        const hp = c.createBiquadFilter();
+        hp.type = 'bandpass';
+        hp.frequency.setValueAtTime(2400, t + 0.05);
+        hp.frequency.exponentialRampToValueAtTime(1400, t + 0.34);
+        hp.Q.value = 1.6;
+        const ng = c.createGain();
+        ng.gain.setValueAtTime(0.001, t + 0.05);
+        ng.gain.linearRampToValueAtTime(0.065, t + 0.11);
+        ng.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+        src.connect(hp).connect(ng).connect(c.destination);
+        src.start(t + 0.05, Math.random() * 0.1, 0.34);
+      }
+    }
+
+    function playWoodScratch() {
+      if (!state.soundEnabled) return;
+      const c = ensureCtx();
+      if (!c || !noiseBuf) return;
+      const t = c.currentTime;
+      const src = c.createBufferSource();
+      src.buffer = noiseBuf;
+      const bp = c.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1650 + Math.random() * 420, t);
+      bp.frequency.exponentialRampToValueAtTime(720, t + 0.13);
+      bp.Q.value = 3.2;
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.11, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      src.connect(bp).connect(g).connect(c.destination);
+      src.start(t, Math.random() * 0.12, 0.16);
+    }
+
+    function playPitcherFizz() {
+      if (!state.soundEnabled) return;
+      const c = ensureCtx();
+      if (!c) return;
+      const t = c.currentTime;
+      // Crisp glass pitcher clink
+      const clink = c.createOscillator();
+      const cg = c.createGain();
+      clink.type = 'sine';
+      clink.frequency.setValueAtTime(1580 + Math.random() * 160, t);
+      clink.frequency.exponentialRampToValueAtTime(1320, t + 0.12);
+      cg.gain.setValueAtTime(0.07, t);
+      cg.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      clink.connect(cg).connect(c.destination);
+      clink.start(t);
+      clink.stop(t + 0.15);
+
+      // Fizzy foam sparkle + tiny startled bee buzz-away
+      if (noiseBuf) {
+        const src = c.createBufferSource();
+        src.buffer = noiseBuf;
+        const hp = c.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 3600;
+        const ng = c.createGain();
+        ng.gain.setValueAtTime(0.001, t + 0.02);
+        ng.gain.linearRampToValueAtTime(0.045, t + 0.06);
+        ng.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+        src.connect(hp).connect(ng).connect(c.destination);
+        src.start(t + 0.02, Math.random() * 0.1, 0.28);
+      }
+      const buzz = c.createOscillator();
+      const bg = c.createGain();
+      buzz.type = 'sawtooth';
+      buzz.frequency.setValueAtTime(255, t + 0.03);
+      buzz.frequency.exponentialRampToValueAtTime(340, t + 0.22);
+      const lp = c.createBiquadFilter();
+      lp.type = 'bandpass';
+      lp.frequency.value = 620;
+      lp.Q.value = 2.0;
+      bg.gain.setValueAtTime(0.001, t + 0.03);
+      bg.gain.linearRampToValueAtTime(0.032, t + 0.07);
+      bg.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+      buzz.connect(lp).connect(bg).connect(c.destination);
+      buzz.start(t + 0.03);
+      buzz.stop(t + 0.27);
+    }
+
+    function playLabBubbles() {
+      if (!state.soundEnabled) return;
+      const c = ensureCtx();
+      if (!c) return;
+      const t = c.currentTime;
+      for (let i = 0; i < 4; i++) {
+        const off = i * 0.055 + Math.random() * 0.02;
+        const f0 = 320 + i * 85 + Math.random() * 70;
+        const o = c.createOscillator();
+        const g = c.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(f0, t + off);
+        o.frequency.exponentialRampToValueAtTime(f0 * 1.95, t + off + 0.075);
+        g.gain.setValueAtTime(0.001, t + off);
+        g.gain.linearRampToValueAtTime(0.075, t + off + 0.018);
+        g.gain.exponentialRampToValueAtTime(0.001, t + off + 0.085);
+        o.connect(g).connect(c.destination);
+        o.start(t + off);
+        o.stop(t + off + 0.095);
+      }
+    }
+
     return {
       ensureCtx, playCrunch, playShatter, playRespawn, playCoin, playPour, playToxic, playUnlock,
-      playSpicePop, playAcidDissolve, playWhoosh, playBurntFail, playGoldenCrit, playFireworkPop, playRaccoonChirp
+      playSpicePop, playAcidDissolve, playWhoosh, playBurntFail, playGoldenCrit, playFireworkPop, playRaccoonChirp,
+      playThermosTwist, playWoodScratch, playPitcherFizz, playLabBubbles
     };
   })();
 
@@ -5755,6 +5890,7 @@ window.GAME_ASSETS = {
         @location(2) alpha: f32,
         @location(3) kind: f32,
         @location(4) extra: f32,
+        @location(5) pxPos: vec2<f32>,
       };
 
       @vertex
@@ -5788,6 +5924,7 @@ window.GAME_ASSETS = {
         out.alpha = in.colorAlpha.a;
         out.kind = in.params.y;
         out.extra = in.params.z;
+        out.pxPos = px;
         return out;
       }
 
@@ -5843,7 +5980,10 @@ window.GAME_ASSETS = {
           boost = 0.66 + hotCore * 0.68;
         }
 
-        let a = clamp(shape * in.alpha, 0.0, 1.0);
+        // Feather smoothly at the top (behind status cards) and bottom of #stage-wrap -> ZERO hard horizontal cut!
+        let topEdgeFade = smoothstep(2.0, 74.0, in.pxPos.y);
+        let botEdgeFade = smoothstep(2.0, 22.0, u.viewport.y - in.pxPos.y);
+        let a = clamp(shape * in.alpha * topEdgeFade * botEdgeFade, 0.0, 1.0);
         if (a < 0.001) { discard; }
         // Strict premultiplied alpha (rgb *= a) WITHOUT clamping RGB to 1.0 -> passes >1.0 into EDR buffer!
         let rgb = (in.color * boost) * a;
@@ -5953,7 +6093,9 @@ window.GAME_ASSETS = {
     let chipBindGroup = null;
     let chipTexDirty = true;
     let chipTexReady = false;
+    let lastIdlePoseX = -999;
     let lastIdlePoseY = -999;
+    let lastIdlePoseSz = -999;
     let lastIdlePoseRot = -999;
     const chipUniformData = new Float32Array(12);
     let uniformBuf = null;
@@ -6096,7 +6238,7 @@ window.GAME_ASSETS = {
       const bgLayout = device.createBindGroupLayout({
         entries: [{
           binding: 0,
-          visibility: GPUShaderStage.VERTEX,
+          visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
           buffer: { type: 'uniform' }
         }]
       });
@@ -6597,6 +6739,33 @@ window.GAME_ASSETS = {
       });
     }
 
+    function spawnLabPulse(x, y) {
+      if (!enabled) return;
+      const sc = getSceneInfo();
+      if (!sc.visible) return;
+      pushItem({
+        kind: 2, x, y, vx: 0, vy: -18, drag: 0.96,
+        hw: 28, hh: 36, grow: 44, angle: 0, extra: 0,
+        r: 0.55, g: 3.45, b: 1.25,
+        alpha: 0.56, age: 0, maxAge: 0.58
+      });
+      for (let i = 0; i < 6; i++) {
+        pushItem({
+          kind: 0,
+          x: x + (Math.random() - 0.5) * 26,
+          y: y + (Math.random() - 0.5) * 34,
+          vx: (Math.random() - 0.5) * 18,
+          vy: -(38 + Math.random() * 54),
+          drag: 0.98,
+          hw: 4.5 + Math.random() * 4.5,
+          hh: 4.5 + Math.random() * 4.5,
+          grow: 0, angle: 0, extra: 0,
+          r: 0.65, g: 3.25, b: 1.35,
+          alpha: 0.72, age: 0, maxAge: 0.42 + Math.random() * 0.30
+        });
+      }
+    }
+
     // 5. Realistic Photorealistic Scene HDR Lights: Brightest Areas, Sun, Optical Glints, Lamps, Bulbs & Bioreactor across ALL 4 Locations!
     function packSceneHdrLights(sc, nowSec, startIdx) {
       let c = startIdx;
@@ -6654,12 +6823,12 @@ window.GAME_ASSETS = {
           if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.20, cssW * 0.36, cssW * 0.24, 1.95, 2.25, 2.65, 0.20 * shimmer(0.4, 0.05), 0, 2.0, 0);
           if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.42, cssH * 0.75, cssW * 0.34, 38, 1.65, 1.95, 2.35, 0.14, 0, 2.0, 0);
           const treeLights = [
-            [0.14, 0.44, 3.0, 1.10, 0.80, 0.0],
-            [0.24, 0.34, 3.0, 2.40, 1.15, 1.4],
-            [0.78, 0.43, 3.0, 2.30, 1.10, 2.5],
-            [0.87, 0.31, 1.15, 2.55, 3.25, 3.7],
-            [0.17, 0.59, 1.25, 2.65, 3.20, 4.9],
-            [0.73, 0.55, 3.0, 1.20, 0.90, 5.6]
+            [0.12, 0.44, 3.0, 1.10, 0.80, 0.0],
+            [0.16, 0.34, 3.0, 2.40, 1.15, 1.4],
+            [0.84, 0.43, 3.0, 2.30, 1.10, 2.5],
+            [0.89, 0.31, 1.15, 2.55, 3.25, 3.7],
+            [0.13, 0.59, 1.25, 2.65, 3.20, 4.9],
+            [0.87, 0.53, 3.0, 1.20, 0.90, 5.6]
           ];
           for (let i = 0; i < treeLights.length; i++) {
             const tl = treeLights[i];
@@ -6673,31 +6842,31 @@ window.GAME_ASSETS = {
       } else if (loc === 'factory') {
         // Factory Day & Night: Sleek overhead industrial LED bars, tile wall sheen, glowing emerald bioreactor & stainless-steel horizon glint!
         const ledLum = isNight ? 3.0 : 2.5;
-        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.06, cssW * 0.46, 30, ledLum * 0.84, ledLum * 0.98, ledLum, (isNight ? 0.30 : 0.24), 0, 2.0, 0);
-        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.05, cssW * 0.28, 10, ledLum * 1.15, ledLum * 1.2, ledLum * 1.25, 0.44 * shimmer(0.4, 0.05), 0, 0.0, 0);
+        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.17, cssW * 0.42, 34, ledLum * 0.84, ledLum * 0.98, ledLum, (isNight ? 0.24 : 0.19), 0, 2.0, 0);
+        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.16, cssW * 0.22, 11, ledLum * 1.08, ledLum * 1.15, ledLum * 1.20, 0.34 * shimmer(0.4, 0.05), 0, 0.0, 0);
         // Brightest tiled backdrop sheen behind chip
-        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.42, cssW * 0.30, cssW * 0.24, 1.65, 2.15, 2.05, isNight ? 0.13 : 0.17, 0, 2.0, 0);
+        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.44, cssW * 0.30, cssW * 0.24, 1.65, 2.15, 2.05, isNight ? 0.13 : 0.17, 0, 2.0, 0);
         // Emerald bioreactor glass tubes on right wall
         const bioLum = isNight ? 3.3 : 2.6;
-        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.90, cssH * 0.30, 48, 62, 0.58, bioLum, 1.32, (isNight ? 0.38 : 0.24) * shimmer(1.2, 0.08), 0, 2.0, 0);
-        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.90, cssH * 0.48, 40, 52, 0.52, bioLum * 0.94, 1.20, (isNight ? 0.32 : 0.20) * shimmer(3.0, 0.08), 0, 2.0, 0);
+        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.92, cssH * 0.31, 44, 56, 0.58, bioLum, 1.32, (isNight ? 0.36 : 0.23) * shimmer(1.2, 0.08), 0, 2.0, 0);
+        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.92, cssH * 0.54, 34, 42, 0.52, bioLum * 0.94, 1.20, (isNight ? 0.30 : 0.19) * shimmer(3.0, 0.08), 0, 2.0, 0);
         // Stainless-steel workbench bright brushed-metal reflection right on the steel surface!
-        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.90, cssW * 0.46, 16, 1.95, 2.45, 2.38, isNight ? 0.20 : 0.24, 0, 2.0, 0);
-        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.70, cssH * 0.895, 36, 5, 2.55, 2.95, 2.85, 0.46 * shimmer(4.1, 0.10), 0, 0.0, 0);
+        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.89, cssW * 0.44, 16, 1.95, 2.45, 2.38, isNight ? 0.19 : 0.23, 0, 2.0, 0);
+        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.70, cssH * 0.885, 34, 5, 2.55, 2.95, 2.85, 0.44 * shimmer(4.1, 0.10), 0, 0.0, 0);
       } else {
         // Classic Wood Kitchen (Day sunlit wood wall & countertop bounce vs Night warm tungsten pendant & table glow!)
         if (!isNight) {
-          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.12, cssW * 0.38, cssW * 0.24, 2.55, 2.28, 1.58, 0.26 * shimmer(0.5, 0.04), 0, 2.0, 0);
-          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.11, cssW * 0.13, cssW * 0.10, 3.05, 2.75, 1.98, 0.38 * shimmer(1.1, 0.06), 0, 0.0, 0);
+          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.22, cssW * 0.34, cssW * 0.22, 2.45, 2.18, 1.50, 0.22 * shimmer(0.5, 0.04), 0, 2.0, 0);
+          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.20, cssW * 0.12, cssW * 0.09, 2.95, 2.65, 1.90, 0.30 * shimmer(1.1, 0.06), 0, 0.0, 0);
           // Warm sunlit center wood panel & glossy tabletop edge highlight
-          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.45, cssW * 0.32, cssW * 0.26, 2.05, 1.80, 1.25, 0.16, 0, 2.0, 0);
-          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.86, cssW * 0.42, 28, 2.15, 1.85, 1.25, 0.18, 0, 2.0, 0);
+          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.46, cssW * 0.30, cssW * 0.24, 2.05, 1.80, 1.25, 0.16, 0, 2.0, 0);
+          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.86, cssW * 0.40, 26, 2.15, 1.85, 1.25, 0.17, 0, 2.0, 0);
         } else {
-          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.10, cssW * 0.34, cssW * 0.22, 2.95, 2.25, 1.22, 0.34 * shimmer(0.8, 0.05), 0, 2.0, 0);
-          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.09, 24, 19, 3.55, 2.82, 1.60, 0.62 * shimmer(1.8, 0.07), 0, 0.0, 0);
+          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.22, cssW * 0.34, cssW * 0.24, 2.65, 2.02, 1.10, 0.26 * shimmer(0.8, 0.05), 0, 2.0, 0);
+          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.25, cssW * 0.22, 54, 2.90, 2.24, 1.26, 0.18 * shimmer(1.8, 0.05), 0, 2.0, 0);
           // Cozy amber reflection on illuminated walnut panel & foreground table
-          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.45, cssW * 0.28, cssW * 0.24, 2.05, 1.60, 0.92, 0.14, 0, 2.0, 0);
-          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.86, cssW * 0.36, 26, 2.15, 1.68, 0.96, 0.16, 0, 2.0, 0);
+          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.46, cssW * 0.28, cssW * 0.22, 2.05, 1.60, 0.92, 0.14, 0, 2.0, 0);
+          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.86, cssW * 0.34, 24, 2.15, 1.68, 0.96, 0.15, 0, 2.0, 0);
         }
       }
       return c;
@@ -6728,8 +6897,14 @@ window.GAME_ASSETS = {
     // Syncs the conformal Chip HDR quad smoothly with chip bobbing inside existing renderFrame() (ZERO second rAF loop!)
     function syncIdleChipPose(cx, cy, drawSize, rot) {
       if (!enabled || rafId !== null || document.hidden || cssW < 2 || cssH < 2) return;
-      if (!chipTexDirty && Math.abs(cy - lastIdlePoseY) < 0.75 && Math.abs(rot - lastIdlePoseRot) < 0.008) return;
+      if (!chipTexDirty &&
+          Math.abs(cx - lastIdlePoseX) < 0.75 &&
+          Math.abs(cy - lastIdlePoseY) < 0.75 &&
+          Math.abs(drawSize - lastIdlePoseSz) < 1.0 &&
+          Math.abs(rot - lastIdlePoseRot) < 0.008) return;
+      lastIdlePoseX = cx;
       lastIdlePoseY = cy;
+      lastIdlePoseSz = drawSize;
       lastIdlePoseRot = rot;
       refreshSceneLighting();
     }
@@ -6876,6 +7051,19 @@ window.GAME_ASSETS = {
         }
         ctx2d.restore();
       }
+      ctx2d.restore();
+      // Smooth top & bottom edge feather on SDR fallback -> ZERO horizontal cut line behind status cards!
+      ctx2d.save();
+      ctx2d.globalCompositeOperation = 'destination-in';
+      const eMask = ctx2d.createLinearGradient(0, 0, 0, cssH);
+      const topStop = Math.min(0.24, 72 / Math.max(120, cssH));
+      const botStop = Math.max(topStop + 0.1, 1 - 22 / Math.max(120, cssH));
+      eMask.addColorStop(0, 'rgba(255,255,255,0)');
+      eMask.addColorStop(topStop, 'rgba(255,255,255,1)');
+      eMask.addColorStop(botStop, 'rgba(255,255,255,1)');
+      eMask.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx2d.fillStyle = eMask;
+      ctx2d.fillRect(0, 0, cssW, cssH);
       ctx2d.restore();
     }
 
@@ -7234,6 +7422,7 @@ window.GAME_ASSETS = {
       spawnShatter,
       spawnFireworkBurst,
       spawnFireworkRocket,
+      spawnLabPulse,
       markChipTextureDirty,
       syncIdleChipPose,
       refreshSceneLighting,
@@ -9238,6 +9427,7 @@ window.GAME_ASSETS = {
     glowRed:     makeRadialSprite(64, [[0, 'rgba(255, 164, 120, 0.88)'], [0.36, 'rgba(255, 68, 34, 0.38)'], [0.74, 'rgba(200, 24, 12, 0.08)'], [1, 'rgba(200, 24, 12, 0)']]),
     glowWhite:   makeRadialSprite(64, [[0, 'rgba(255, 255, 255, 0.90)'], [0.38, 'rgba(232, 244, 255, 0.32)'], [0.75, 'rgba(200, 224, 255, 0.06)'], [1, 'rgba(200, 224, 255, 0)']]),
     smokeAsh:    makeRadialSprite(64, [[0, 'rgba(182, 170, 160, 0.62)'], [0.55, 'rgba(112, 98, 90, 0.28)'], [1, 'rgba(64, 52, 46, 0)']]),
+    steamPuff:   makeRadialSprite(64, [[0, 'rgba(255, 252, 246, 0.66)'], [0.46, 'rgba(236, 244, 255, 0.30)'], [0.80, 'rgba(220, 234, 248, 0.09)'], [1, 'rgba(215, 232, 250, 0)']]),
     dustOrange:  makeRadialSprite(64, [[0, 'rgba(255, 134, 24, 0.56)'], [0.55, 'rgba(255, 106, 12, 0.22)'], [1, 'rgba(255, 90, 0, 0)']]),
     dustGold:    makeRadialSprite(64, [[0, 'rgba(255, 214, 96, 0.48)'], [0.55, 'rgba(255, 184, 58, 0.18)'], [1, 'rgba(255, 160, 40, 0)']]),
     dustCream:   makeRadialSprite(64, [[0, 'rgba(255, 240, 186, 0.42)'], [0.55, 'rgba(246, 218, 136, 0.14)'], [1, 'rgba(246, 210, 120, 0)']]),
@@ -9360,26 +9550,44 @@ window.GAME_ASSETS = {
     const loc = state.currentLocation || 'classic';
     const isNight = effectiveColorMode === 'dark';
 
+    // Analytical multi-layer Gaussian-feathered light shaft -> silky soft in Safari, iOS WebKit & Chrome
+    // without relying on ctx.filter = 'blur(...)' (which Safari ignores, causing razor-sharp trapezoids!).
     const drawBeam = (xTop, topW, xBot, botW, col0, col1) => {
-      const g = volLightCtx.createLinearGradient(xTop, 0, xBot, vh * 0.92);
-      g.addColorStop(0, col0);
-      g.addColorStop(0.55, col1);
-      g.addColorStop(0.92, 'rgba(0,0,0,0)');
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      volLightCtx.fillStyle = g;
-      volLightCtx.beginPath();
-      volLightCtx.moveTo(xTop - topW * 0.5, -6);
-      volLightCtx.lineTo(xTop + topW * 0.5, -6);
-      volLightCtx.lineTo(xBot + botW * 0.5, vh * 0.92);
-      volLightCtx.lineTo(xBot - botW * 0.5, vh * 0.92);
-      volLightCtx.closePath();
-      volLightCtx.fill();
+      const layers = [
+        [1.55, 0.11],
+        [1.30, 0.16],
+        [1.10, 0.21],
+        [0.92, 0.23],
+        [0.72, 0.19],
+        [0.50, 0.14]
+      ];
+      for (let i = 0; i < layers.length; i++) {
+        const wMul = layers[i][0];
+        const aMul = layers[i][1];
+        volLightCtx.save();
+        volLightCtx.globalAlpha = aMul;
+        const g = volLightCtx.createLinearGradient(xTop, vh * 0.04, xBot, vh * 0.90);
+        g.addColorStop(0, 'rgba(0,0,0,0)');
+        g.addColorStop(0.22, col0);
+        g.addColorStop(0.58, col1);
+        g.addColorStop(0.92, 'rgba(0,0,0,0)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        volLightCtx.fillStyle = g;
+        volLightCtx.beginPath();
+        volLightCtx.moveTo(xTop - topW * 0.5 * wMul, 0);
+        volLightCtx.lineTo(xTop + topW * 0.5 * wMul, 0);
+        volLightCtx.lineTo(xBot + botW * 0.5 * wMul, vh * 0.92);
+        volLightCtx.lineTo(xBot - botW * 0.5 * wMul, vh * 0.92);
+        volLightCtx.closePath();
+        volLightCtx.fill();
+        volLightCtx.restore();
+      }
     };
 
     const drawPool = (cx, cy, r, c0, c1) => {
       const g = volLightCtx.createRadialGradient(cx, cy, 1, cx, cy, r);
       g.addColorStop(0, c0);
-      g.addColorStop(0.52, c1);
+      g.addColorStop(0.50, c1);
       g.addColorStop(1, 'rgba(0,0,0,0)');
       volLightCtx.fillStyle = g;
       volLightCtx.beginPath();
@@ -9389,58 +9597,59 @@ window.GAME_ASSETS = {
 
     volLightCtx.save();
     volLightCtx.globalCompositeOperation = 'lighter';
-    volLightCtx.filter = 'blur(13px)';
 
     if (loc === 'winter') {
       if (isNight) {
-        drawBeam(vw * 0.64, vw * 0.24, vw * 0.44, vw * 0.82, 'rgba(182, 228, 255, 0.30)', 'rgba(122, 190, 252, 0.12)');
-        drawBeam(vw * 0.32, vw * 0.16, vw * 0.56, vw * 0.50, 'rgba(202, 240, 255, 0.18)', 'rgba(134, 204, 255, 0.05)');
-        drawPool(vw * 0.50, vh * 0.10, vw * 0.46, 'rgba(72, 238, 198, 0.16)', 'rgba(64, 184, 234, 0.06)');
+        drawBeam(vw * 0.62, vw * 0.28, vw * 0.44, vw * 0.86, 'rgba(182, 228, 255, 0.28)', 'rgba(122, 190, 252, 0.11)');
+        drawBeam(vw * 0.34, vw * 0.20, vw * 0.56, vw * 0.56, 'rgba(202, 240, 255, 0.16)', 'rgba(134, 204, 255, 0.05)');
+        drawPool(vw * 0.50, vh * 0.26, vw * 0.46, 'rgba(72, 238, 198, 0.14)', 'rgba(64, 184, 234, 0.05)');
       } else {
-        drawBeam(vw * 0.16, vw * 0.26, vw * 0.58, vw * 0.82, 'rgba(255, 250, 226, 0.26)', 'rgba(218, 240, 255, 0.10)');
-        drawBeam(vw * 0.34, vw * 0.14, vw * 0.74, vw * 0.44, 'rgba(232, 246, 255, 0.18)', 'rgba(200, 232, 255, 0.06)');
+        drawBeam(vw * 0.22, vw * 0.28, vw * 0.58, vw * 0.84, 'rgba(255, 250, 226, 0.24)', 'rgba(218, 240, 255, 0.09)');
+        drawBeam(vw * 0.36, vw * 0.18, vw * 0.72, vw * 0.50, 'rgba(232, 246, 255, 0.16)', 'rgba(200, 232, 255, 0.05)');
       }
     } else if (loc === 'summer') {
       if (isNight) {
-        drawBeam(vw * 0.50, vw * 0.64, vw * 0.50, vw * 0.96, 'rgba(255, 214, 122, 0.28)', 'rgba(255, 180, 78, 0.10)');
-        drawBeam(vw * 0.80, vw * 0.20, vw * 0.46, vw * 0.64, 'rgba(186, 226, 255, 0.22)', 'rgba(128, 182, 244, 0.07)');
-        drawPool(vw * 0.50, vh * 0.07, vw * 0.50, 'rgba(255, 222, 132, 0.26)', 'rgba(255, 178, 76, 0.08)');
+        drawBeam(vw * 0.50, vw * 0.62, vw * 0.50, vw * 0.96, 'rgba(255, 214, 122, 0.26)', 'rgba(255, 180, 78, 0.09)');
+        drawBeam(vw * 0.78, vw * 0.24, vw * 0.46, vw * 0.66, 'rgba(186, 226, 255, 0.20)', 'rgba(128, 182, 244, 0.06)');
+        drawPool(vw * 0.50, vh * 0.24, vw * 0.48, 'rgba(255, 222, 132, 0.22)', 'rgba(255, 178, 76, 0.07)');
       } else {
-        drawBeam(vw * 0.72, vw * 0.28, vw * 0.44, vw * 0.78, 'rgba(255, 244, 182, 0.26)', 'rgba(255, 216, 118, 0.10)');
-        drawBeam(vw * 0.44, vw * 0.18, vw * 0.22, vw * 0.48, 'rgba(255, 238, 168, 0.18)', 'rgba(255, 206, 108, 0.06)');
+        drawBeam(vw * 0.70, vw * 0.30, vw * 0.44, vw * 0.80, 'rgba(255, 244, 182, 0.24)', 'rgba(255, 216, 118, 0.09)');
+        drawBeam(vw * 0.44, vw * 0.20, vw * 0.24, vw * 0.52, 'rgba(255, 238, 168, 0.16)', 'rgba(255, 206, 108, 0.05)');
       }
     } else if (loc === 'factory') {
-      // Crisp overhead ceiling spotlight cone (matches Factory Night reference render!)
-      drawBeam(vw * 0.48, vw * 0.22, vw * 0.48, vw * 0.84,
-        isNight ? 'rgba(224, 252, 244, 0.30)' : 'rgba(228, 250, 244, 0.24)',
-        isNight ? 'rgba(148, 216, 200, 0.11)' : 'rgba(154, 210, 198, 0.08)');
-      // Diagonal emerald bioreactor volumetric wash from upper-right tank
-      drawBeam(vw * 0.98, vw * 0.28, vw * 0.54, vw * 0.76,
-        isNight ? 'rgba(68, 255, 128, 0.32)' : 'rgba(68, 250, 124, 0.22)',
-        isNight ? 'rgba(32, 218, 96, 0.12)' : 'rgba(34, 200, 92, 0.08)');
-      drawPool(vw * 0.96, vh * 0.22, vw * 0.68,
-        isNight ? 'rgba(72, 255, 132, 0.42)' : 'rgba(70, 248, 126, 0.28)',
-        isNight ? 'rgba(30, 214, 92, 0.16)' : 'rgba(32, 200, 92, 0.10)');
+      // Soft volumetric overhead ceiling spotlight cone (silky on Safari & Chrome!)
+      drawBeam(vw * 0.48, vw * 0.26, vw * 0.48, vw * 0.86,
+        isNight ? 'rgba(224, 252, 244, 0.28)' : 'rgba(228, 250, 244, 0.22)',
+        isNight ? 'rgba(148, 216, 200, 0.10)' : 'rgba(154, 210, 198, 0.07)');
+      // Diagonal emerald bioreactor volumetric wash from right tank
+      drawBeam(vw * 0.96, vw * 0.32, vw * 0.54, vw * 0.78,
+        isNight ? 'rgba(68, 255, 128, 0.30)' : 'rgba(68, 250, 124, 0.20)',
+        isNight ? 'rgba(32, 218, 96, 0.11)' : 'rgba(34, 200, 92, 0.07)');
+      drawPool(vw * 0.94, vh * 0.32, vw * 0.62,
+        isNight ? 'rgba(72, 255, 132, 0.38)' : 'rgba(70, 248, 126, 0.25)',
+        isNight ? 'rgba(30, 214, 92, 0.14)' : 'rgba(32, 200, 92, 0.09)');
     } else {
-      // Classic Night: Warm central overhead spotlight cone + crisp upper-left diagonal god-rays (matches Classic Night render!)
-      drawBeam(vw * 0.50, vw * 0.28, vw * 0.50, vw * 0.92,
-        isNight ? 'rgba(255, 204, 110, 0.38)' : 'rgba(255, 226, 148, 0.24)',
-        isNight ? 'rgba(255, 162, 56, 0.15)' : 'rgba(255, 186, 82, 0.08)');
-      drawBeam(vw * 0.03, vw * 0.16, vw * 0.36, vw * 0.44,
-        isNight ? 'rgba(255, 224, 154, 0.26)' : 'rgba(255, 232, 164, 0.16)',
-        'rgba(255, 182, 88, 0.06)');
-      drawBeam(vw * 0.16, vw * 0.10, vw * 0.46, vw * 0.32,
-        isNight ? 'rgba(255, 216, 142, 0.16)' : 'rgba(255, 230, 160, 0.10)',
+      // Classic Wood Kitchen: Soft warm overhead spotlight + gentle diagonal sunbeams (zero hard trapezoid lines!)
+      drawBeam(vw * 0.50, vw * 0.32, vw * 0.50, vw * 0.92,
+        isNight ? 'rgba(255, 204, 110, 0.36)' : 'rgba(255, 226, 148, 0.23)',
+        isNight ? 'rgba(255, 162, 56, 0.14)' : 'rgba(255, 186, 82, 0.08)');
+      drawBeam(vw * 0.08, vw * 0.20, vw * 0.38, vw * 0.48,
+        isNight ? 'rgba(255, 224, 154, 0.22)' : 'rgba(255, 232, 164, 0.14)',
+        'rgba(255, 182, 88, 0.05)');
+      drawBeam(vw * 0.20, vw * 0.14, vw * 0.48, vw * 0.36,
+        isNight ? 'rgba(255, 216, 142, 0.14)' : 'rgba(255, 230, 160, 0.09)',
         'rgba(255, 174, 80, 0.03)');
     }
     volLightCtx.restore();
 
-    // Smooth bottom feather mask -> GUARANTEES ZERO horizontal edge seam at the bottom of stage-wrap!
+    // Smooth TOP + BOTTOM vertical feather mask -> GUARANTEES ZERO horizontal edge seam across status cards or bottom!
     volLightCtx.save();
     volLightCtx.globalCompositeOperation = 'destination-in';
-    const maskG = volLightCtx.createLinearGradient(0, vh * 0.78, 0, vh);
-    maskG.addColorStop(0, 'rgba(255,255,255,1)');
-    maskG.addColorStop(1, 'rgba(255,255,255,0)');
+    const maskG = volLightCtx.createLinearGradient(0, 0, 0, vh);
+    maskG.addColorStop(0.00, 'rgba(255,255,255,0)');
+    maskG.addColorStop(0.24, 'rgba(255,255,255,1)');
+    maskG.addColorStop(0.78, 'rgba(255,255,255,1)');
+    maskG.addColorStop(1.00, 'rgba(255,255,255,0)');
     volLightCtx.fillStyle = maskG;
     volLightCtx.fillRect(0, 0, vw, vh);
     volLightCtx.restore();
@@ -10314,6 +10523,653 @@ window.GAME_ASSETS = {
       ctx.restore();
     }
   }
+
+  // ==================== INTERACTIVE COSMETIC MAP PROPS (ALL 4 LOCATIONS!) ====================
+  const bgMapCache = { w: 0, h: 0, drawW: 440, drawH: 782, offX: 0, offY: 0, stageDx: 0, stageDy: 0 };
+  function updateBgMapCache() {
+    if (!gameShell || !stageWrap) return;
+    const sr = gameShell.getBoundingClientRect();
+    const tr = stageWrap.getBoundingClientRect();
+    if (sr.width < 10 || sr.height < 10) return;
+    const scale = Math.max(sr.width / 720, sr.height / 1280);
+    bgMapCache.w = stageW;
+    bgMapCache.h = stageH;
+    bgMapCache.drawW = 720 * scale;
+    bgMapCache.drawH = 1280 * scale;
+    bgMapCache.offX = (sr.width - bgMapCache.drawW) * 0.5;
+    bgMapCache.offY = (sr.height - bgMapCache.drawH) * 0.5;
+    bgMapCache.stageDx = tr.left - sr.left;
+    bgMapCache.stageDy = tr.top - sr.top;
+  }
+
+  function bgNormToStage(nx, ny) {
+    if (bgMapCache.w !== stageW || bgMapCache.h !== stageH) updateBgMapCache();
+    return {
+      x: bgMapCache.offX + nx * bgMapCache.drawW - bgMapCache.stageDx,
+      y: bgMapCache.offY + ny * bgMapCache.drawH - bgMapCache.stageDy
+    };
+  }
+
+  const sceneProps = {
+    thermos: { open: false, openAnim: 0, twistPhase: 0, steamAcc: 0, steams: [] },
+    woodScratches: [],
+    woodSplinters: [],
+    summerPitcher: {
+      foamLevel: 0,
+      foamBubbles: [],
+      bees: [
+        { x: 0, y: 0, vx: 0, vy: 0, phase: 0.2, orbitR: 13, orbitY: -8, fleeTimer: 0, init: false },
+        { x: 0, y: 0, vx: 0, vy: 0, phase: 2.4, orbitR: 19, orbitY: -18, fleeTimer: 0, init: false },
+        { x: 0, y: 0, vx: 0, vy: 0, phase: 4.5, orbitR: 11, orbitY: 4, fleeTimer: 0, init: false }
+      ]
+    },
+    factoryFlask: { fizz: 0, spawnAcc: 0, bubbles: [], ripples: [] }
+  };
+
+  function resetSceneProps() {
+    bgMapCache.w = 0;
+    sceneProps.thermos.steams.length = 0;
+    sceneProps.woodScratches.length = 0;
+    sceneProps.woodSplinters.length = 0;
+    sceneProps.summerPitcher.foamLevel = 0;
+    sceneProps.summerPitcher.foamBubbles.length = 0;
+    for (const b of sceneProps.summerPitcher.bees) { b.init = false; b.fleeTimer = 0; }
+    sceneProps.factoryFlask.fizz = 0;
+    sceneProps.factoryFlask.bubbles.length = 0;
+    sceneProps.factoryFlask.ripples.length = 0;
+    if (canvas) {
+      canvas.dataset.thermosOpen = String(sceneProps.thermos.open);
+      canvas.dataset.woodScratches = '0';
+      canvas.dataset.pitcherFoam = '0.00';
+      canvas.dataset.beesScared = 'false';
+      canvas.dataset.flaskBubbles = '0';
+    }
+  }
+
+  function getWinterThermosGeom() {
+    const pTL = bgNormToStage(0.810, 0.608);
+    const pBR = bgNormToStage(0.927, 0.667);
+    const pBot = bgNormToStage(0.929, 0.822);
+    return {
+      capX: (pTL.x + pBR.x) * 0.5,
+      capTopY: pTL.y,
+      seamY: pBR.y,
+      capW: Math.max(28, pBR.x - pTL.x),
+      capH: Math.max(24, pBR.y - pTL.y),
+      hitL: Math.min(pTL.x - 16, stageW - 72),
+      hitR: Math.max(pBR.x + 18, stageW),
+      hitT: pTL.y - 26,
+      hitB: Math.min(stageH, pBot.y + 12)
+    };
+  }
+
+  function getSummerPitcherGeom() {
+    const pL = bgNormToStage(0.896, 0.592);
+    const pR = bgNormToStage(0.978, 0.674);
+    const pMen = bgNormToStage(0.937, 0.614);
+    return {
+      leftX: pL.x,
+      rightX: pR.x,
+      midX: (pL.x + pR.x) * 0.5,
+      rimY: pL.y,
+      meniscusY: pMen.y,
+      botY: pR.y,
+      w: Math.max(24, pR.x - pL.x),
+      hitL: Math.min(pL.x - 18, stageW - 68),
+      hitR: Math.max(pR.x + 16, stageW),
+      hitT: pL.y - 28,
+      hitB: pR.y + 26
+    };
+  }
+
+  function getFactoryFlaskGeom() {
+    const jTL = bgNormToStage(0.858, 0.264);
+    const jBR = bgNormToStage(0.996, 0.362);
+    const bTL = bgNormToStage(0.878, 0.578);
+    const bBR = bgNormToStage(0.946, 0.614);
+    return {
+      jarL: jTL.x, jarR: jBR.x, jarT: jTL.y, jarB: jBR.y,
+      beakerL: bTL.x, beakerR: bBR.x, beakerT: bTL.y, beakerB: bBR.y,
+      hitL: Math.min(jTL.x - 18, stageW - 76),
+      hitR: stageW,
+      hitT: jTL.y - 34,
+      hitB: bBR.y + 28
+    };
+  }
+
+  function spawnThermosSteamPuff(g, burst = false) {
+    const th = sceneProps.thermos;
+    if (th.steams.length >= 18) return;
+    const visX = Math.min(g.capX, stageW - 14);
+    th.steams.push({
+      x: visX + (Math.random() - 0.5) * g.capW * 0.48,
+      y: g.seamY - g.capH * (0.08 + th.openAnim * 0.24),
+      vx: (Math.random() - 0.5) * (burst ? 26 : 13),
+      vy: -(28 + Math.random() * (burst ? 34 : 24)),
+      r: (burst ? 14 : 12) + Math.random() * 10,
+      grow: 18 + Math.random() * 16,
+      phase: Math.random() * Math.PI * 2,
+      age: 0,
+      maxAge: 1.45 + Math.random() * 0.90
+    });
+  }
+
+  function spawnFactoryBubble(xMin, xMax, yBot, yTop, big) {
+    const fl = sceneProps.factoryFlask;
+    if (fl.bubbles.length >= 44) return;
+    const vxMin = Math.max(0, Math.min(xMin, stageW - 22));
+    const vxMax = Math.max(vxMin + 8, Math.min(xMax, stageW - 3));
+    fl.bubbles.push({
+      x: vxMin + Math.random() * (vxMax - vxMin),
+      y: yBot - Math.random() * 6,
+      yTop,
+      vx: (Math.random() - 0.5) * 8,
+      vy: -(big ? (36 + Math.random() * 44) : (22 + Math.random() * 26)),
+      r: big ? (2.1 + Math.random() * 3.8) : (1.3 + Math.random() * 2.0),
+      phase: Math.random() * Math.PI * 2,
+      wobble: 10 + Math.random() * 14
+    });
+  }
+
+  function tryTapSceneProp(x, y) {
+    const loc = state.currentLocation || 'classic';
+
+    if (loc === 'winter') {
+      const g = getWinterThermosGeom();
+      if (x >= g.hitL && x <= g.hitR && y >= g.hitT && y <= g.hitB) {
+        const th = sceneProps.thermos;
+        th.open = !th.open;
+        canvas.dataset.thermosOpen = String(th.open);
+        Sound.playThermosTwist(th.open);
+        Haptics.trigger('ui');
+        if (th.open) {
+          for (let i = 0; i < 6; i++) spawnThermosSteamPuff(g, true);
+        }
+        return true;
+      }
+      return false;
+    }
+
+    if (loc === 'summer') {
+      const g = getSummerPitcherGeom();
+      if (x >= g.hitL && x <= g.hitR && y >= g.hitT && y <= g.hitB) {
+        const sp = sceneProps.summerPitcher;
+        sp.foamLevel = Math.min(1.0, sp.foamLevel + 0.30);
+        const visL = Math.min(g.leftX + 3, stageW - 26);
+        const visR = Math.min(g.rightX - 3, stageW - 3);
+        const span = Math.max(8, visR - visL);
+        for (let i = 0; i < 12; i++) {
+          if (sp.foamBubbles.length < 36) {
+            sp.foamBubbles.push({
+              x: visL + Math.random() * span,
+              y: g.botY - 6 - Math.random() * Math.max(8, g.botY - g.meniscusY - 8),
+              yTop: g.meniscusY - sp.foamLevel * 7,
+              vy: -(24 + Math.random() * 32),
+              r: 1.5 + Math.random() * 2.6,
+              phase: Math.random() * Math.PI * 2
+            });
+          }
+        }
+        // Shoo all little bees away from the lemonade pitcher!
+        for (let i = 0; i < sp.bees.length; i++) {
+          const b = sp.bees[i];
+          b.fleeTimer = 3.8 + i * 0.55;
+          b.vx = -(155 + Math.random() * 95);
+          b.vy = -(75 + Math.random() * 115) + (i === 2 ? 40 : 0);
+        }
+        canvas.dataset.pitcherFoam = sp.foamLevel.toFixed(2);
+        canvas.dataset.beesScared = 'true';
+        Sound.playPitcherFizz();
+        Haptics.trigger('ui');
+        return true;
+      }
+      return false;
+    }
+
+    if (loc === 'factory') {
+      const g = getFactoryFlaskGeom();
+      if (x >= g.hitL && x <= g.hitR && y >= g.hitT && y <= g.hitB) {
+        const fl = sceneProps.factoryFlask;
+        fl.fizz = Math.min(1.6, fl.fizz + 0.65);
+        for (let i = 0; i < 14; i++) {
+          spawnFactoryBubble(g.jarL + 4, g.jarR - 4, g.jarB - 3, g.jarT + 2, true);
+        }
+        for (let i = 0; i < 6; i++) {
+          spawnFactoryBubble(g.beakerL + 2, g.beakerR - 2, g.beakerB - 2, g.beakerT + 1, false);
+        }
+        HdrFxLayer.spawnLabPulse(Math.min((g.jarL + g.jarR) * 0.5, stageW - 14), (g.jarT + g.jarB) * 0.5);
+        canvas.dataset.flaskBubbles = String(fl.bubbles.length);
+        Sound.playLabBubbles();
+        Haptics.trigger('ui');
+        return true;
+      }
+      return false;
+    }
+
+    if (loc === 'classic') {
+      // Wooden plank wall (strictly above tabletop & well outside chip hit zone)
+      if (y > 46 && y < stageH - 36 && Math.hypot(x - chipCX, y - chipCY) > chipSize * 0.50) {
+        const baseAng = -0.62 + Math.random() * 1.24;
+        const count = Math.random() < 0.55 ? 3 : 2;
+        const grooves = [];
+        for (let i = 0; i < count; i++) {
+          const offset = (i - (count - 1) * 0.5) * (6.2 + Math.random() * 2.2);
+          grooves.push({
+            off: offset,
+            len: (24 + Math.random() * 20) * (i === 1 ? 1.15 : 0.88),
+            bend: (Math.random() - 0.5) * 9,
+            width: i === 1 ? 2.6 : (1.7 + Math.random() * 0.6)
+          });
+        }
+        sceneProps.woodScratches.push({
+          x, y, ang: baseAng, grooves,
+          age: 0, holdDur: 2.2, healDur: 1.45
+        });
+        if (sceneProps.woodScratches.length > 10) sceneProps.woodScratches.shift();
+        for (let i = 0; i < 6; i++) {
+          const a = baseAng + (Math.random() - 0.5) * 2.2;
+          const spd = 38 + Math.random() * 76;
+          sceneProps.woodSplinters.push({
+            x: x + (Math.random() - 0.5) * 14,
+            y: y + (Math.random() - 0.5) * 14,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd - 35,
+            len: 3.5 + Math.random() * 4.5,
+            rot: Math.random() * Math.PI,
+            vrot: (Math.random() - 0.5) * 14,
+            life: 1.0
+          });
+        }
+        canvas.dataset.woodScratches = String(sceneProps.woodScratches.length);
+        Sound.playWoodScratch();
+        Haptics.trigger('ui');
+        return true;
+      }
+      return false;
+    }
+
+    return false;
+  }
+
+  function stepAndDrawScenePropsBack(dt, nowSec) {
+    const loc = state.currentLocation || 'classic';
+    const isNight = effectiveColorMode === 'dark';
+
+    // 1. CLASSIC WOOD WALL SCRATCHES (carved grooves that naturally heal after a couple seconds!)
+    if (loc === 'classic' && sceneProps.woodScratches.length > 0) {
+      for (let i = sceneProps.woodScratches.length - 1; i >= 0; i--) {
+        const sc = sceneProps.woodScratches[i];
+        sc.age += dt;
+        const total = sc.holdDur + sc.healDur;
+        if (sc.age >= total) {
+          sceneProps.woodScratches.splice(i, 1);
+          continue;
+        }
+        const carve = Math.min(1, sc.age / 0.13);
+        const heal = sc.age > sc.holdDur ? Math.max(0, 1 - (sc.age - sc.holdDur) / sc.healDur) : 1;
+        const vis = heal * heal; // Smooth organic close-up healing curve
+        ctx.save();
+        ctx.translate(sc.x, sc.y);
+        ctx.rotate(sc.ang);
+        ctx.lineCap = 'round';
+        for (const gr of sc.grooves) {
+          const halfL = gr.len * 0.5 * carve;
+          const midY = gr.off + gr.bend * 0.5;
+          const w = Math.max(0.4, gr.width * (0.35 + 0.65 * heal));
+          // Pale exposed raw-wood scraped bevel along lower edge
+          ctx.globalAlpha = vis * (isNight ? 0.36 : 0.54);
+          ctx.strokeStyle = isNight ? '#c88c4b' : '#f0be7a';
+          ctx.lineWidth = w + 1.1;
+          ctx.beginPath();
+          ctx.moveTo(-halfL + 0.8, gr.off + 1.1);
+          ctx.quadraticCurveTo(0.8, midY + 1.1, halfL + 0.8, gr.off + 1.1);
+          ctx.stroke();
+          // Deep dark carved wood furrow (tapered spindle core)
+          ctx.globalAlpha = vis * 0.90;
+          ctx.fillStyle = isNight ? '#120702' : '#241005';
+          ctx.beginPath();
+          ctx.moveTo(-halfL, gr.off);
+          ctx.quadraticCurveTo(0, midY - w * 0.68, halfL, gr.off);
+          ctx.quadraticCurveTo(0, midY + w * 0.68, -halfL, gr.off);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      canvas.dataset.woodScratches = String(sceneProps.woodScratches.length);
+    }
+
+    // 2. WINTER THERMOS (twisting unscrew/screw lid + continuous rising cozy steam!)
+    if (loc === 'winter') {
+      const th = sceneProps.thermos;
+      const g = getWinterThermosGeom();
+      const target = th.open ? 1 : 0;
+      if (Math.abs(th.openAnim - target) > 0.002) {
+        const dir = target > th.openAnim ? 1 : -1;
+        th.openAnim = Math.max(0, Math.min(1, th.openAnim + dir * dt * 3.4));
+        th.twistPhase += dir * dt * 8.5;
+      } else {
+        th.openAnim = target;
+      }
+
+      if (th.open && th.openAnim > 0.22) {
+        th.steamAcc += dt;
+        if (th.steamAcc >= 0.115) {
+          th.steamAcc = 0;
+          spawnThermosSteamPuff(g, false);
+        }
+      }
+
+      // Draw thermos open neck gap + lifted twisting brushed-steel domed lid
+      if (th.openAnim > 0.015) {
+        const a = th.openAnim;
+        const easeA = a * a * (3 - 2 * a);
+        const liftY = easeA * g.capH * 0.44;
+        const neckW = g.capW * 0.80;
+        const neckH = Math.max(4, liftY * 0.78);
+        const cx = g.capX;
+
+        ctx.save();
+        // Exposed dark threaded inner neck & subtle warm vapor glow at the rim
+        ctx.fillStyle = isNight ? '#131d2d' : '#202b38';
+        ctx.fillRect(cx - neckW * 0.5, g.seamY - neckH, neckW, neckH + 3);
+        ctx.strokeStyle = isNight ? 'rgba(148, 184, 224, 0.34)' : 'rgba(220, 232, 245, 0.46)';
+        ctx.lineWidth = 1.1;
+        for (let r = 1; r <= 2; r++) {
+          const ty = g.seamY - neckH * (r * 0.34);
+          ctx.beginPath();
+          ctx.moveTo(cx - neckW * 0.46, ty);
+          ctx.lineTo(cx + neckW * 0.46, ty + 1.4);
+          ctx.stroke();
+        }
+        // Cozy warm-white glow rising right out of the open rim
+        ctx.globalAlpha = easeA * (isNight ? 0.52 : 0.44);
+        drawSprSafe(ctx, fxSprites.steamPuff, cx - g.capW * 0.56, g.seamY - liftY - 14, g.capW * 1.12, 26);
+
+        // Lifted & twisting brushed stainless-steel thermos lid
+        ctx.globalAlpha = 1;
+        ctx.translate(cx, g.seamY - liftY);
+        const twistWobble = Math.sin(th.twistPhase * 1.6) * 0.032 * (1 - Math.abs(easeA * 2 - 1));
+        ctx.rotate(easeA * 0.085 + twistWobble);
+        const cw = g.capW;
+        const ch = g.capH;
+        const domeR = cw * 0.32;
+        const metalG = ctx.createLinearGradient(-cw * 0.5, 0, cw * 0.5, 0);
+        const shift = ((Math.sin(th.twistPhase) * 0.14) + 0.34);
+        if (isNight) {
+          metalG.addColorStop(0.0, '#1e2c44');
+          metalG.addColorStop(Math.max(0.08, shift - 0.16), '#526c94');
+          metalG.addColorStop(Math.min(0.86, shift), '#a6c6eb');
+          metalG.addColorStop(Math.min(0.95, shift + 0.20), '#3b5276');
+          metalG.addColorStop(1.0, '#162236');
+        } else {
+          metalG.addColorStop(0.0, '#626d78');
+          metalG.addColorStop(Math.max(0.08, shift - 0.16), '#b2bcc6');
+          metalG.addColorStop(Math.min(0.86, shift), '#f3f7fb');
+          metalG.addColorStop(Math.min(0.95, shift + 0.20), '#89949f');
+          metalG.addColorStop(1.0, '#4f5a65');
+        }
+        ctx.fillStyle = metalG;
+        ctx.beginPath();
+        ctx.moveTo(-cw * 0.5, 0);
+        ctx.lineTo(-cw * 0.5, -(ch - domeR));
+        ctx.quadraticCurveTo(-cw * 0.5, -ch, -cw * 0.5 + domeR, -ch);
+        ctx.lineTo(cw * 0.5 - domeR, -ch);
+        ctx.quadraticCurveTo(cw * 0.5, -ch, cw * 0.5, -(ch - domeR));
+        ctx.lineTo(cw * 0.5, 0);
+        ctx.closePath();
+        ctx.fill();
+        // Bottom rim shadow bevel of lifted lid
+        ctx.fillStyle = 'rgba(8, 12, 20, 0.62)';
+        ctx.fillRect(-cw * 0.5, -2.5, cw, 3.0);
+        ctx.restore();
+      }
+
+      // Step & draw rising curling warm steam wisps
+      for (let i = th.steams.length - 1; i >= 0; i--) {
+        const st = th.steams[i];
+        st.age += dt;
+        if (st.age >= st.maxAge) { th.steams.splice(i, 1); continue; }
+        const p = st.age / st.maxAge;
+        st.x += (st.vx + Math.sin(nowSec * 2.4 + st.phase + p * 3.0) * 14) * dt;
+        st.y += st.vy * dt;
+        const rad = st.r + st.grow * p;
+        const al = Math.sin(p * Math.PI) * (isNight ? 0.68 : 0.72);
+        ctx.save();
+        ctx.globalAlpha = al;
+        drawSprSafe(ctx, fxSprites.steamPuff, st.x - rad, st.y - rad, rad * 2, rad * 2);
+        ctx.restore();
+      }
+    }
+
+    // 3. SUMMER LEMONADE PITCHER FOAM (creamy fizz layer & rising carbonation micro-bubbles!)
+    if (loc === 'summer') {
+      const sp = sceneProps.summerPitcher;
+      const g = getSummerPitcherGeom();
+      if (sp.foamLevel > 0) {
+        sp.foamLevel = Math.max(0, sp.foamLevel - dt * 0.085);
+        canvas.dataset.pitcherFoam = sp.foamLevel.toFixed(2);
+      }
+      if (sp.foamLevel > 0.015 || sp.foamBubbles.length > 0) {
+        const fL = Math.min(g.leftX + 2, stageW - 22);
+        const fR = Math.min(g.rightX - 2, stageW - 1);
+        const fW = Math.max(12, fR - fL);
+        const fH = 5 + sp.foamLevel * 12;
+        const topY = g.meniscusY - sp.foamLevel * 7.5;
+
+        ctx.save();
+        // Creamy fizzy lemon foam puffs hugging the pitcher meniscus
+        if (sp.foamLevel > 0.015) {
+          const al = Math.min(0.95, sp.foamLevel * 1.45);
+          ctx.globalAlpha = al;
+          ctx.fillStyle = isNight ? 'rgba(232, 234, 206, 0.88)' : 'rgba(255, 253, 236, 0.94)';
+          const puffs = 6;
+          for (let k = 0; k < puffs; k++) {
+            const px = fL + (k + 0.5) * (fW / puffs);
+            const bob = Math.sin(nowSec * 3.8 + k * 1.4) * 1.1;
+            const pr = (fW / puffs) * (0.72 + 0.24 * Math.sin(k * 2.1)) + sp.foamLevel * 2.6;
+            ctx.beginPath();
+            ctx.ellipse(px, topY + fH * 0.35 + bob, pr, pr * 0.68, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          // Bright frothy highlight rim along top of foam
+          ctx.fillStyle = '#ffffff';
+          ctx.globalAlpha = al * 0.72;
+          for (let k = 0; k < 4; k++) {
+            const px = fL + (k + 0.6) * (fW / 4.2);
+            ctx.beginPath();
+            ctx.arc(px, topY + 1.5, 1.8 + sp.foamLevel * 1.4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        // Rising fizzy carbonation bubbles inside the lemonade
+        for (let i = sp.foamBubbles.length - 1; i >= 0; i--) {
+          const fb = sp.foamBubbles[i];
+          fb.y += fb.vy * dt;
+          fb.x += Math.sin(nowSec * 8 + fb.phase) * 7 * dt;
+          if (fb.y <= fb.yTop) { sp.foamBubbles.splice(i, 1); continue; }
+          ctx.globalAlpha = 0.82;
+          ctx.fillStyle = '#fffee4';
+          ctx.beginPath();
+          ctx.arc(fb.x, fb.y, fb.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    // 4. FACTORY GREEN LIQUID BIOREACTOR & BEAKER BUBBLES
+    if (loc === 'factory') {
+      const fl = sceneProps.factoryFlask;
+      const g = getFactoryFlaskGeom();
+      if (fl.fizz > 0.02) {
+        fl.fizz = Math.max(0, fl.fizz - dt * 0.32);
+        fl.spawnAcc += dt * (8 + fl.fizz * 18);
+        while (fl.spawnAcc >= 1) {
+          fl.spawnAcc -= 1;
+          if (Math.random() < 0.72) {
+            spawnFactoryBubble(g.jarL + 4, g.jarR - 4, g.jarB - 3, g.jarT + 2, true);
+          } else {
+            spawnFactoryBubble(g.beakerL + 2, g.beakerR - 2, g.beakerB - 2, g.beakerT + 1, false);
+          }
+        }
+      }
+      if (fl.bubbles.length > 0 || fl.ripples.length > 0) {
+        ctx.save();
+        for (let i = fl.bubbles.length - 1; i >= 0; i--) {
+          const b = fl.bubbles[i];
+          b.y += b.vy * dt;
+          b.x += Math.sin(nowSec * 6.5 + b.phase) * b.wobble * dt;
+          if (b.y <= b.yTop) {
+            if (fl.ripples.length < 12) {
+              fl.ripples.push({ x: b.x, y: b.yTop, r: b.r * 0.8, life: 1.0 });
+            }
+            fl.bubbles.splice(i, 1);
+            continue;
+          }
+          // Glossy emerald bubble with glowing lime rim & bright specular dot
+          ctx.globalAlpha = 0.88;
+          ctx.fillStyle = 'rgba(136, 255, 162, 0.42)';
+          ctx.strokeStyle = 'rgba(210, 255, 222, 0.92)';
+          ctx.lineWidth = 1.05;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#f2fff5';
+          ctx.beginPath();
+          ctx.arc(b.x - b.r * 0.32, b.y - b.r * 0.32, Math.max(0.7, b.r * 0.32), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Surface pop ripples at the green liquid meniscus
+        for (let i = fl.ripples.length - 1; i >= 0; i--) {
+          const rp = fl.ripples[i];
+          rp.life -= dt * 2.8;
+          rp.r += dt * 16;
+          if (rp.life <= 0) { fl.ripples.splice(i, 1); continue; }
+          ctx.globalAlpha = rp.life * 0.78;
+          ctx.strokeStyle = '#c8ffd6';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.38, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+        canvas.dataset.flaskBubbles = String(fl.bubbles.length);
+      } else if (canvas.dataset.flaskBubbles !== '0') {
+        canvas.dataset.flaskBubbles = '0';
+      }
+    }
+  }
+
+  function drawScenePropsFront(dt, nowSec) {
+    const loc = state.currentLocation || 'classic';
+
+    // Flying wood splinters on Classic wall scratches
+    if (loc === 'classic' && sceneProps.woodSplinters.length > 0) {
+      ctx.save();
+      for (let i = sceneProps.woodSplinters.length - 1; i >= 0; i--) {
+        const sp = sceneProps.woodSplinters[i];
+        sp.life -= dt * 1.9;
+        if (sp.life <= 0) { sceneProps.woodSplinters.splice(i, 1); continue; }
+        sp.vy += 320 * dt;
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+        sp.rot += sp.vrot * dt;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, sp.life * 1.4);
+        ctx.translate(sp.x, sp.y);
+        ctx.rotate(sp.rot);
+        ctx.fillStyle = '#d99e5b';
+        ctx.fillRect(-sp.len * 0.5, -1.0, sp.len, 2.0);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // Little buzzing bees hovering near the Summer lemonade pitcher (dart away when pitcher is tapped!)
+    if (loc === 'summer') {
+      const sp = sceneProps.summerPitcher;
+      const g = getSummerPitcherGeom();
+      const homeX = Math.min(g.midX - 6, stageW - 24);
+      const homeY = g.rimY - 6;
+      let anyScared = false;
+
+      for (let i = 0; i < sp.bees.length; i++) {
+        const b = sp.bees[i];
+        if (!b.init) {
+          b.x = homeX + Math.cos(b.phase) * b.orbitR;
+          b.y = homeY + b.orbitY + Math.sin(b.phase) * 7;
+          b.init = true;
+        }
+        if (b.fleeTimer > 0) {
+          anyScared = true;
+          b.fleeTimer = Math.max(0, b.fleeTimer - dt);
+          b.x += b.vx * dt;
+          b.y += (b.vy + Math.sin(nowSec * 22 + b.phase) * 45) * dt;
+          b.vx *= Math.pow(0.975, dt * 60);
+          b.vy *= Math.pow(0.975, dt * 60);
+        } else {
+          // Lazily hover in cute figure-8 loops around the sweet lemonade rim
+          const tx = homeX + Math.cos(nowSec * (1.7 + i * 0.25) + b.phase) * b.orbitR;
+          const ty = homeY + b.orbitY + Math.sin(nowSec * (3.1 + i * 0.3) + b.phase) * 7.5;
+          b.vx += (tx - b.x) * Math.min(1, dt * 4.2);
+          b.vy += (ty - b.y) * Math.min(1, dt * 4.2);
+          b.vx *= Math.pow(0.84, dt * 60);
+          b.vy *= Math.pow(0.84, dt * 60);
+          b.x += b.vx * dt * 3.0;
+          b.y += b.vy * dt * 3.0;
+        }
+        if (b.x < -28 || b.x > stageW + 28 || b.y < -28 || b.y > stageH + 28) continue;
+
+        const facing = b.vx < -4 ? -1 : 1;
+        const wingFlap = Math.sin(nowSec * (b.fleeTimer > 0 ? 64 : 42) + b.phase);
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.scale(facing, 1);
+        // Fluttering translucent white wings
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.80)';
+        ctx.beginPath();
+        ctx.ellipse(-1.2, -3.2 + wingFlap * 1.4, 3.0, 1.8, -0.45 + wingFlap * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(1.2, -3.0 - wingFlap * 1.2, 2.5, 1.5, 0.35 - wingFlap * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+        // Cute tiny golden-yellow bee body with dark stripes
+        ctx.fillStyle = '#ffd426';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 4.2, 2.7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#1b1408';
+        ctx.fillRect(-1.8, -2.5, 1.3, 5.0);
+        ctx.fillRect(0.6, -2.5, 1.3, 5.0);
+        // Tiny dark head dot
+        ctx.beginPath();
+        ctx.arc(3.4, -0.2, 1.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      canvas.dataset.beesScared = String(anyScared);
+    }
+  }
+
+  window.__HRUSTIM_PROPS__ = {
+    getState: () => ({
+      thermosOpen: sceneProps.thermos.open,
+      thermosAnim: sceneProps.thermos.openAnim,
+      steamCount: sceneProps.thermos.steams.length,
+      woodScratches: sceneProps.woodScratches.length,
+      pitcherFoam: sceneProps.summerPitcher.foamLevel,
+      beesScared: sceneProps.summerPitcher.bees.some(b => b.fleeTimer > 0),
+      flaskBubbles: sceneProps.factoryFlask.bubbles.length
+    }),
+    getCoords: () => ({
+      thermos: getWinterThermosGeom(),
+      pitcher: getSummerPitcherGeom(),
+      flask: getFactoryFlaskGeom()
+    }),
+    tryTapAt: (x, y) => tryTapSceneProp(x, y)
+  };
 
   // ==================== PHYSICS PARTICLE POOLS ====================
   const brokenChunks = [];      // Real snapped-off bite pieces flying off on taps!
@@ -11211,7 +12067,7 @@ window.GAME_ASSETS = {
   }
 
   function handleChipTap(clientX, clientY) {
-    if (chipState.shattering || chipState.dissolving || chipState.flicking) return;
+    if (chipState.shattering || chipState.dissolving || chipState.flicking) return false;
 
     const rect = canvas.getBoundingClientRect();
     const x = clientX - rect.left;
@@ -11236,12 +12092,12 @@ window.GAME_ASSETS = {
     const dx = x - chipCX;
     const dy = y - chipCY;
     const hitR = chipSize * 0.56;
-    if (!poppedBubble && dx * dx + dy * dy > hitR * hitR) return;
+    if (!poppedBubble && dx * dx + dy * dy > hitR * hitR) return false;
 
     // 2. Rare GOLDEN Spiced Chip -> 1 SINGLE TAP triggers instant MEGA-CRIT shatter!
     if (chipState.variant === 'golden') {
       triggerGoldenMegaCrit(x, y);
-      return;
+      return true;
     }
 
     // 3. Apply combo & Spice Bubble multiplier boost!
@@ -11361,6 +12217,7 @@ window.GAME_ASSETS = {
         triggerChipShatter(x, y);
       }
     }
+    return true;
   }
 
   // Stage-level pointer listeners handle BOTH #fx-canvas AND native iOS #stage-haptic-overlay (<label for="ios-haptic-switch">)!
@@ -11374,16 +12231,15 @@ window.GAME_ASSETS = {
 
     // Interactive Summer Baby Raccoon tap -> rolls adorably onto his back & wiggles paws!
     const rectTap = canvas.getBoundingClientRect();
-    if (tryTapSummerRaccoon(e.clientX - rectTap.left, e.clientY - rectTap.top)) {
+    const tapX = e.clientX - rectTap.left;
+    const tapY = e.clientY - rectTap.top;
+    if (tryTapSummerRaccoon(tapX, tapY)) {
       return;
     }
 
     // Burnt rare chip uses real swipe-to-flick gesture (tapping resets combo!)
     if (chipState.variant === 'burnt' && !chipState.shattering && !chipState.dissolving && !chipState.flicking) {
-      const rect = canvas.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-      if (Math.hypot(x - chipCX, y - chipCY) <= chipSize * 0.62) {
+      if (Math.hypot(tapX - chipCX, tapY - chipCY) <= chipSize * 0.62) {
         burntSwipe.active = true;
         burntSwipe.pointerId = e.pointerId;
         burntSwipe.startX = e.clientX;
@@ -11393,11 +12249,15 @@ window.GAME_ASSETS = {
         if (stageWrap.setPointerCapture) {
           try { stageWrap.setPointerCapture(e.pointerId); } catch (_) {}
         }
+        return;
       }
+      tryTapSceneProp(tapX, tapY);
       return;
     }
 
-    handleChipTap(e.clientX, e.clientY);
+    if (!handleChipTap(e.clientX, e.clientY)) {
+      tryTapSceneProp(tapX, tapY);
+    }
   });
 
   stageWrap.addEventListener('pointermove', (e) => {
@@ -12976,44 +13836,48 @@ window.GAME_ASSETS = {
     // Note: Volumetric light shafts now live on static GPU-composited <img id="vol-light-img"> -> ZERO full-screen canvas overdraw!
     stepAndDrawSkyEvents(dt, nowSec);
 
-    // 1B. Selective Dynamic Spotlight & Scene Ambient Glow Halo (Immutable HTMLImageElement texture -> ZERO canvas sync!)
+    // 1B. Selective Dynamic Spotlight & Scene Ambient Glow Halo (clamped inside stage top -> ZERO y=0 cut line!)
     {
-      const glowR = chipSize * (chipState.variant === 'golden' ? 0.96 : (0.82 + comboBoost * 0.15));
+      const rawGlowR = chipSize * (chipState.variant === 'golden' ? 0.94 : (0.80 + comboBoost * 0.14));
+      const glowR = Math.max(80, Math.min(rawGlowR, Math.max(80, chipDrawY - 6)));
       let glowSpr = lp.glowSprite;
-      let glowAlpha = (isNight ? 0.36 : 0.24) + comboBoost * 0.18;
+      let glowAlpha = (isNight ? 0.34 : 0.24) + comboBoost * 0.16;
       if (chipState.variant === 'golden' && !chipState.shattering) {
         glowSpr = fxSprites.glowGold;
-        glowAlpha = 0.64;
+        glowAlpha = 0.62;
       } else if (overdrive || chipState.dissolving) {
         glowSpr = fxSprites.glowGreen;
-        glowAlpha = 0.58;
+        glowAlpha = 0.56;
       } else if (flavor) {
         glowSpr = flavor.id === 'chili' ? fxSprites.glowRed : (flavor.id === 'wasabi' ? fxSprites.glowGreen : fxSprites.glowGold);
-        glowAlpha = 0.40 + comboBoost * 0.16;
+        glowAlpha = 0.38 + comboBoost * 0.16;
       }
       ctx.save();
       if (!isTouchMobile) ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = Math.min(0.88, glowAlpha * (isTouchMobile ? 0.72 : 1.12));
+      ctx.globalAlpha = Math.min(0.86, glowAlpha * (isTouchMobile ? 0.72 : 1.06));
       drawSprSafe(ctx, glowSpr, chipDrawX - glowR, chipDrawY - glowR, glowR * 2, glowR * 2);
 
-      // Living scene light pulses (Edison bulbs in Summer Night, emerald bioreactor & tile reflection in Factory, firework flash in Winter!)
+      // Living scene light pulses strictly contained within [y >= 16] so Safari/Chrome NEVER slice them flat at y=0!
       if (!isTouchMobile) {
         if (isNight && loc === 'summer') {
-          const bPulse = 0.22 + 0.06 * Math.sin(nowSec * 2.2);
+          const bPulse = 0.20 + 0.05 * Math.sin(nowSec * 2.2);
           ctx.globalAlpha = bPulse;
-          drawSprSafe(ctx, fxSprites.glowWarm, stageW * 0.5 - 140, -52, 280, 150);
+          drawSprSafe(ctx, fxSprites.glowWarm, stageW * 0.5 - 125, 22, 250, 148);
         } else if (loc === 'factory') {
-          const rPulse = (isNight ? 0.34 : 0.22) + 0.08 * Math.sin(nowSec * 2.4);
+          const rPulse = (isNight ? 0.30 : 0.20) + 0.07 * Math.sin(nowSec * 2.4);
+          const fCy = Math.max(122, stageH * 0.30);
+          const fRad = Math.min(108, fCy - 14);
           ctx.globalAlpha = rPulse;
-          drawSprSafe(ctx, fxSprites.glowGreen, stageW - 130, stageH * 0.22 - 130, 260, 260);
+          drawSprSafe(ctx, fxSprites.glowGreen, stageW - fRad * 0.95, fCy - fRad, fRad * 2, fRad * 2);
         } else if (loc === 'classic' && isNight) {
-          const cPulse = 0.18 + 0.05 * Math.sin(nowSec * 2.6);
+          const cPulse = 0.16 + 0.05 * Math.sin(nowSec * 2.6);
           ctx.globalAlpha = cPulse;
-          drawSprSafe(ctx, fxSprites.glowWarm, chipCX - 140, -35, 280, 220);
+          drawSprSafe(ctx, fxSprites.glowWarm, chipCX - 125, 26, 250, 186);
         } else if (loc === 'winter' && sceneEvent.skyFlashes.length > 0) {
           const latestFl = sceneEvent.skyFlashes[sceneEvent.skyFlashes.length - 1];
+          const fR = Math.min(chipSize * 0.80, Math.max(70, chipDrawY - 8));
           ctx.globalAlpha = latestFl.life * 0.22;
-          drawSprSafe(ctx, latestFl.spr, chipDrawX - chipSize * 0.85, chipDrawY - chipSize * 0.85, chipSize * 1.7, chipSize * 1.7);
+          drawSprSafe(ctx, latestFl.spr, chipDrawX - fR, chipDrawY - fR, fR * 2, fR * 2);
         }
       }
       ctx.restore();
@@ -13090,6 +13954,9 @@ window.GAME_ASSETS = {
 
     // 2E. Cute Animated Raccoon Visitor on the Summer Wooden Terrace Table (5-min/2-min Summer event!)
     drawSummerRaccoon(nowSec);
+
+    // 2F. Interactive Cosmetic Scene Props (Winter thermos cap/steam, Classic wood scratches, Summer pitcher foam, Factory flask bubbles!)
+    stepAndDrawScenePropsBack(dt, nowSec);
 
     // 3. Wet glossy sauce & toxic puddles on tabletop (with soft specular reflection + cached toxic glow!)
     for (const p of tablePuddles) {
@@ -13251,6 +14118,11 @@ window.GAME_ASSETS = {
       ctx.restore();
     } else if (!chipState.shattering) {
       drawHeroChipComposite(nowSec, chipState.dissolving ? null : flavor, overdrive || chipState.dissolving, chipDrawX, chipDrawY, curScale);
+      liveChipPose.x = chipDrawX;
+      liveChipPose.y = chipDrawY;
+      liveChipPose.drawSize = chipSize * curScale;
+      liveChipPose.rot = phys.rot;
+      liveChipPose.ready = true;
       HdrFxLayer.syncIdleChipPose(chipDrawX, chipDrawY, chipSize * curScale, phys.rot);
 
       // 6A. True Additive HDR Specular Bloom Pass (single-pass 'source-over' on iOS/mobile to avoid Metal pipeline flushes!)
@@ -13272,7 +14144,8 @@ window.GAME_ASSETS = {
       }
     }
 
-    // 6B. Wispy Ash-Grey Smoke off Burnt Chips & Selective-Glow 4-Point Sparkle Glints off Golden Spiced Chips
+    // 6B. Foreground Cosmetic Prop Details (Summer bees & Classic wood splinters) + Burnt Smoke & Golden Sparkles
+    drawScenePropsFront(dt, nowSec);
     for (const sm of burntSmokes) {
       ctx.globalAlpha = Math.sin(sm.life * Math.PI) * 0.50;
       ctx.drawImage(fxSprites.smokeAsh, sm.x - sm.r, sm.y - sm.r, sm.r * 2, sm.r * 2);
@@ -14260,6 +15133,7 @@ window.GAME_ASSETS = {
       sceneEvent.skyFlashes.length = 0;
       sceneEvent.leaves.length = 0;
       sceneEvent.raccoon.progress = 0;
+      if (typeof resetSceneProps === 'function') resetSceneProps();
       if (skyCtx && skyW && skyH) skyCtx.clearRect(0, 0, skyW, skyH);
       if (locObj.id === 'winter') {
         const seedCount = perfState.lite ? 14 : 24;
@@ -14336,6 +15210,19 @@ window.GAME_ASSETS = {
   function renderStore() {
     if (!storeBody) return;
     storeBody.innerHTML = '';
+
+    if (storeCategory === 'raccoon') {
+      const card = document.createElement('div');
+      card.className = 'empty-sheet-card';
+      card.id = 'store-raccoon-empty';
+      card.innerHTML = `
+        <div class="empty-sheet-icon">🦝</div>
+        <div class="empty-sheet-title">Аксессуары для енота</div>
+        <div class="empty-sheet-desc">Раздел пока пуст — скоро здесь появятся шапочки, очки и стильные наряды для твоего енота.</div>
+      `;
+      storeBody.appendChild(card);
+      return;
+    }
 
     if (storeCategory === 'coins') {
       const banner = document.createElement('div');
@@ -15705,6 +16592,7 @@ window.GAME_ASSETS = {
     dismissSplash();
   });
 
+  const liveChipPose = { x: 0, y: 0, drawSize: 0, rot: 0, ready: false };
   const urlParams = new URLSearchParams(window.location.search);
   loadState();
   applyThemeAndHdr(true);
@@ -15731,11 +16619,11 @@ window.GAME_ASSETS = {
         isNight: effectiveColorMode === 'dark',
         toxIntensity,
         overdrive: od,
-        chipX: chipCX + phys.offX + burntSwipe.dragX,
-        chipY: chipCY + bobNow + phys.offY + burntSwipe.dragY,
+        chipX: liveChipPose.ready ? liveChipPose.x : (chipCX + phys.offX + burntSwipe.dragX),
+        chipY: liveChipPose.ready ? liveChipPose.y : (chipCY + bobNow + phys.offY + burntSwipe.dragY),
         chipSize,
-        chipDrawSize: chipSize * Math.max(0.05, phys.scale),
-        chipRot: phys.rot,
+        chipDrawSize: liveChipPose.ready ? liveChipPose.drawSize : (chipSize * Math.max(0.05, phys.scale)),
+        chipRot: liveChipPose.ready ? liveChipPose.rot : phys.rot,
         chipCanvas: activeChipSrc,
         isGolden: chipState.variant === 'golden',
         shattering: chipState.shattering || chipState.flicking || chipState.dissolving
@@ -16006,9 +16894,42 @@ window.GAME_ASSETS = {
     syncSplashAppearance();
   }
   const initStoreTab = urlParams.get('storeTab');
-  if (initStoreTab === 'diamonds' || initStoreTab === 'coins' || initStoreTab === 'locations') {
+  if (initStoreTab === 'diamonds' || initStoreTab === 'coins' || initStoreTab === 'locations' || initStoreTab === 'raccoon') {
     storeCategory = initStoreTab;
     document.querySelectorAll('#store-subtabs .sub-tab').forEach(b => b.classList.toggle('active', b.dataset.storeCat === initStoreTab));
+  }
+  if (urlParams.get('demoProp') === '1') {
+    setTimeout(() => {
+      updateBgMapCache();
+      const loc = state.currentLocation || 'classic';
+      if (loc === 'winter') {
+        const g = getWinterThermosGeom();
+        tryTapSceneProp(Math.min(g.capX, stageW - 14), g.seamY);
+        sceneProps.thermos.openAnim = 1;
+        for (let i = 0; i < 6; i++) {
+          spawnThermosSteamPuff(g, true);
+          const s = sceneProps.thermos.steams[sceneProps.thermos.steams.length - 1];
+          if (s) { s.age = i * 0.22; s.y -= i * 16; }
+        }
+      } else if (loc === 'classic') {
+        tryTapSceneProp(stageW * 0.19, stageH * 0.34);
+        tryTapSceneProp(stageW * 0.81, stageH * 0.42);
+      } else if (loc === 'summer') {
+        const g = getSummerPitcherGeom();
+        tryTapSceneProp(Math.min(g.midX, stageW - 18), g.meniscusY);
+        tryTapSceneProp(Math.min(g.midX, stageW - 18), g.meniscusY);
+        for (const b of sceneProps.summerPitcher.bees) {
+          b.x = Math.min(g.midX, stageW - 22) - 42 - Math.random() * 68;
+          b.y = g.rimY - 26 - Math.random() * 58;
+        }
+      } else if (loc === 'factory') {
+        const g = getFactoryFlaskGeom();
+        tryTapSceneProp(Math.min(g.jarL + 16, stageW - 14), (g.jarT + g.jarB) * 0.5);
+        for (const b of sceneProps.factoryFlask.bubbles) {
+          b.y -= Math.random() * Math.max(12, b.y - b.yTop - 6);
+        }
+      }
+    }, 220);
   }
   if (urlParams.get('demoShatter') === '1') {
     setTimeout(() => {
