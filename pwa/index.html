@@ -117,7 +117,7 @@
     }
   }
 
-  /* Ambient mood lighting overlay */
+  /* Ambient mood lighting overlay (static GPU shadow + compositor-only opacity pulse -> 120 FPS even in Overdrive!) */
   .mood-overlay {
     position: absolute;
     inset: 0;
@@ -126,42 +126,49 @@
     background:
       radial-gradient(ellipse at 50% 47%, rgba(255, 194, 92, 0.15) 0%, rgba(18, 7, 2, 0.40) 78%),
       linear-gradient(180deg, rgba(16, 6, 2, 0.50) 0%, rgba(0, 0, 0, 0) 24%, rgba(0, 0, 0, 0) 76%, rgba(12, 5, 2, 0.56) 100%);
-    transition: box-shadow 0.35s ease;
   }
 
-  /* Full-screen background sky/canopy event canvas (Winter Fireworks behind HUD + Summer Falling Leaves!) */
-  .sky-event-canvas {
+  .mood-overlay::after {
+    content: "";
     position: absolute;
     inset: 0;
-    width: 100%;
-    height: 100%;
-    z-index: 2;
     pointer-events: none;
-    display: block;
+    opacity: 0;
+    will-change: opacity;
   }
 
-  .game-shell.toxic-danger .mood-overlay {
-    box-shadow: inset 0 0 64px rgba(72, 255, 92, 0.42);
-    animation: toxicPulse 1.6s ease-in-out infinite;
+  /* Legacy sky canvas retired from rendering (Fireworks & Leaves now render directly in single 120Hz #fx-canvas -> ZERO 15-layer DOM re-compositing!) */
+  .sky-event-canvas {
+    display: none !important;
+    pointer-events: none;
   }
 
-  .game-shell.toxic-overdrive .mood-overlay {
-    box-shadow: inset 0 0 92px rgba(68, 255, 118, 0.68);
-    animation: overdrivePulse 0.65s ease-in-out infinite;
+  .game-shell.toxic-danger .mood-overlay::after {
+    background: radial-gradient(ellipse at 50% 50%, transparent 56%, rgba(62, 255, 92, 0.42) 100%);
+    opacity: 1;
+    animation: toxicOpacityPulse 1.6s ease-in-out infinite;
   }
 
-  .game-shell.toxic-debuff .mood-overlay {
-    box-shadow: inset 0 0 70px rgba(182, 68, 255, 0.45);
+  .game-shell.toxic-overdrive .mood-overlay::after {
+    background: radial-gradient(ellipse at 50% 50%, transparent 48%, rgba(64, 255, 114, 0.62) 100%);
+    opacity: 1;
+    animation: overdriveOpacityPulse 0.72s ease-in-out infinite;
   }
 
-  @keyframes toxicPulse {
-    0%, 100% { box-shadow: inset 0 0 42px rgba(72, 255, 84, 0.25); }
-    50% { box-shadow: inset 0 0 78px rgba(72, 255, 84, 0.54); }
+  .game-shell.toxic-debuff .mood-overlay::after {
+    background: radial-gradient(ellipse at 50% 50%, transparent 56%, rgba(182, 68, 255, 0.44) 100%);
+    opacity: 1;
+    animation: none;
   }
 
-  @keyframes overdrivePulse {
-    0%, 100% { box-shadow: inset 0 0 58px rgba(52, 255, 120, 0.48); }
-    50% { box-shadow: inset 0 0 105px rgba(124, 255, 96, 0.85); }
+  @keyframes toxicOpacityPulse {
+    0%, 100% { opacity: 0.48; }
+    50% { opacity: 1; }
+  }
+
+  @keyframes overdriveOpacityPulse {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 1; }
   }
 
   @keyframes screenShake {
@@ -694,14 +701,32 @@
     color: #daf2ec;
   }
 
-  /* Store 2-column sub-tabs & Diamond Fast-Start Pack Cards */
+  /* Store 3-column sub-tabs (Locations, Coins-for-Diamonds, Diamond Packs) */
   .store-sub-tabs {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 6px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
     padding: 8px 10px 4px;
     flex-shrink: 0;
   }
+
+  .coin-buy-btn {
+    min-width: 82px;
+    padding: 9px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(190, 244, 255, 0.88);
+    background: linear-gradient(180deg, rgba(114, 226, 255, 0.96) 0%, rgba(22, 134, 220, 0.96) 100%);
+    color: #021a2e;
+    font-size: 12px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, 0.72), 0 4px 12px rgba(0, 0, 0, 0.32);
+    white-space: nowrap;
+    transition: transform 0.12s, opacity 0.15s;
+  }
+
+  .coin-buy-btn:active:not(:disabled) { transform: scale(0.94); }
+  .coin-buy-btn:disabled { opacity: 0.42; cursor: not-allowed; }
 
   .pack-banner {
     padding: 9px 12px;
@@ -1096,8 +1121,8 @@
   }
 
   @keyframes cardGlowGreen {
-    0%, 100% { box-shadow: inset 0 1.5px 1px rgba(235, 255, 220, 0.65), 0 0 16px rgba(80, 255, 96, 0.48); }
-    50% { box-shadow: inset 0 1.5px 1px rgba(235, 255, 220, 0.85), 0 0 32px rgba(120, 255, 90, 0.88); }
+    0%, 100% { opacity: 0.86; }
+    50% { opacity: 1; }
   }
 
   /* Toxic vapor rising above left glass card */
@@ -3590,11 +3615,17 @@
     box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, 0.42), 0 6px 16px rgba(0, 0, 0, 0.42);
   }
 
-  /* Zero per-frame decorative SVG CSS animations & zero CSS filter: drop-shadow passes on iOS/mobile! */
+  /* Zero per-frame decorative SVG/overlay CSS animations & zero CSS filter: drop-shadow passes on iOS/mobile! */
   .game-shell.ios-mobile .logo-sparkle,
   .game-shell.ios-mobile .xmas-bulb,
   .game-shell.ios-mobile .santa-hat-svg,
-  .game-shell.ios-mobile .xmas-stocking {
+  .game-shell.ios-mobile .xmas-stocking,
+  .game-shell.ios-mobile .mood-overlay::after,
+  .game-shell.ios-mobile .overdrive-cta.visible,
+  .game-shell.ios-mobile .variant-pill.burnt,
+  .game-shell.ios-mobile .toxic-mist span,
+  .game-shell.ios-mobile .status-toxic.overdrive-ready,
+  .game-shell.ios-mobile .status-toxic.overdrive-active .status-icon svg {
     animation: none !important;
   }
 
@@ -3860,6 +3891,7 @@
 </head>
 <body>
 <div id="viewport-probe" aria-hidden="true"></div>
+<label id="ios-haptic-label" for="ios-haptic-switch" aria-hidden="true" style="position:fixed;left:0;top:0;width:1px;height:1px;opacity:0.001;pointer-events:none;overflow:hidden;z-index:-1"><input type="checkbox" id="ios-haptic-switch" switch tabindex="-1"></label>
 <div class="game-shell hdr-on" id="game-shell" data-theme="classic">
   <div class="mood-overlay"></div>
   <canvas class="sky-event-canvas" id="sky-event-canvas" aria-hidden="true"></canvas>
@@ -3951,7 +3983,7 @@
         </button>
       </div>
       <div class="splash-meta-col">
-        <div class="splash-meta-pill" id="splash-version-pill">Версия 0.6 beta<br>Автосохранение <span style="color:#64ff86">✓</span></div>
+        <div class="splash-meta-pill" id="splash-version-pill">Версия 0.6.1 beta<br>Автосохранение <span style="color:#64ff86">✓</span></div>
         <div class="splash-prog-pill" id="splash-prog-pill">Прогресс: <span id="splash-prog-val">0</span><span class="coin-badge">$</span></div>
       </div>
     </div>
@@ -4333,6 +4365,7 @@
       </div>
       <div class="store-sub-tabs" id="store-subtabs">
         <button class="sub-tab active" data-store-cat="locations" type="button">🗺️ Локации</button>
+        <button class="sub-tab" data-store-cat="coins" type="button">🪙 Валюта</button>
         <button class="sub-tab" data-store-cat="diamonds" type="button">💎 Алмазы</button>
       </div>
       <div class="sheet-body" id="store-body"></div>
@@ -4733,6 +4766,30 @@ window.GAME_ASSETS = {
     }
   ];
 
+  // Buy Coins (Currency) for Diamonds (Crystals) in Store — scales dynamically with active economy!
+  const COIN_EXCHANGE_PACKS = [
+    {
+      id: 'coin_handful', icon: '🪙', name: 'Горсть монет',
+      diamondCost: 10, minCoins: 25000, equivSeconds: 90,
+      desc: 'Мгновенное пополнение счёта на апгрейды и соусы.'
+    },
+    {
+      id: 'coin_bag', icon: '💰', name: 'Мешок хруста',
+      diamondCost: 35, minCoins: 120000, equivSeconds: 380, badge: '+20% ВЫГОДА',
+      desc: 'Отличный ускоритель к следующему уровню чипсов.'
+    },
+    {
+      id: 'coin_chest', icon: '🏆', name: 'Сундук золота',
+      diamondCost: 100, minCoins: 500000, equivSeconds: 1320, badge: 'ХИТ • +40%', featured: true,
+      desc: 'Крупный запас монет для быстрого рывка в рейтинге!'
+    },
+    {
+      id: 'coin_vault', icon: '👑', name: 'Сейф магната',
+      diamondCost: 250, minCoins: 2000000, equivSeconds: 3900, badge: 'МАКС • +65%', featured: true,
+      desc: 'Гора валюты для мгновенной прокачки всех улучшений!'
+    }
+  ];
+
   /* ================================================================
      2. STATE & PERSISTENCE
      ================================================================ */
@@ -4751,6 +4808,7 @@ window.GAME_ASSETS = {
       hdrEnabled: true,    // HDR + Display-P3 permanently active by default
       targetFps: 120,      // Working 60 / 120 FPS refresh rate selector
       perfHudEnabled: false,
+      hapticsEnabled: true, // Tactile haptic feedback on iOS Taptic Engine & Android vibrate
       upgrades: {},
       activeSauce: null,
       toxicity: 0,
@@ -4800,6 +4858,7 @@ window.GAME_ASSETS = {
         state.hdrEnabled = true; // HDR + Display-P3 always enabled by default
         state.targetFps = (Number(state.targetFps) === 60) ? 60 : 120;
         state.perfHudEnabled = !!state.perfHudEnabled;
+        state.hapticsEnabled = state.hapticsEnabled === undefined ? true : !!state.hapticsEnabled;
         if (!['auto', 'light', 'dark'].includes(state.colorScheme)) state.colorScheme = 'auto';
         if (!state.upgrades || typeof state.upgrades !== 'object') state.upgrades = {};
         if (!Number.isFinite(state.coins) || state.coins < 0) state.coins = 0;
@@ -5037,16 +5096,47 @@ window.GAME_ASSETS = {
       const c = ensureCtx();
       if (!c) return;
       const t = c.currentTime;
-      const o = c.createOscillator();
-      const g = c.createGain();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(260, t);
-      o.frequency.exponentialRampToValueAtTime(580, t + 0.11);
-      g.gain.setValueAtTime(0.09, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
-      o.connect(g).connect(c.destination);
-      o.start(t);
-      o.stop(t + 0.14);
+
+      // 1. Airy falling whoosh as the fresh chip drops in from above!
+      if (noiseBuf) {
+        const src = c.createBufferSource();
+        src.buffer = noiseBuf;
+        const bp = c.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(1250, t);
+        bp.frequency.exponentialRampToValueAtTime(340, t + 0.14);
+        bp.Q.value = 1.6;
+        const wg = c.createGain();
+        wg.gain.setValueAtTime(0.001, t);
+        wg.gain.exponentialRampToValueAtTime(0.085, t + 0.04);
+        wg.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+        src.connect(bp).connect(wg).connect(c.destination);
+        src.start(t, 0, 0.16);
+      }
+
+      // 2. Crisp juicy landing pop + woody-spring catch chime at +0.13s!
+      const landT = t + 0.13;
+      const thump = c.createOscillator();
+      const tg = c.createGain();
+      thump.type = 'triangle';
+      thump.frequency.setValueAtTime(210, landT);
+      thump.frequency.exponentialRampToValueAtTime(62, landT + 0.085);
+      tg.gain.setValueAtTime(0.15, landT);
+      tg.gain.exponentialRampToValueAtTime(0.001, landT + 0.095);
+      thump.connect(tg).connect(c.destination);
+      thump.start(landT);
+      thump.stop(landT + 0.11);
+
+      const pop = c.createOscillator();
+      const pg = c.createGain();
+      pop.type = 'sine';
+      pop.frequency.setValueAtTime(340, landT);
+      pop.frequency.exponentialRampToValueAtTime(760, landT + 0.09);
+      pg.gain.setValueAtTime(0.09, landT);
+      pg.gain.exponentialRampToValueAtTime(0.001, landT + 0.12);
+      pop.connect(pg).connect(c.destination);
+      pop.start(landT);
+      pop.stop(landT + 0.13);
     }
 
     function playCoin() {
@@ -5321,6 +5411,44 @@ window.GAME_ASSETS = {
      ================================================================ */
   function getLvl(id) { return state.upgrades[id] || 0; }
   function getUpgradeCost(upg) { return Math.floor(upg.baseCost * Math.pow(upg.scale, getLvl(upg.id))); }
+
+  // ==================== TACTILE HAPTIC FEEDBACK (iOS TAPTIC ENGINE + ANDROID VIBRATE) ====================
+  const Haptics = (() => {
+    const iosLabel = document.getElementById('ios-haptic-label');
+    if (iosLabel) iosLabel.addEventListener('click', (e) => e.stopPropagation());
+    const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent || '')
+      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    let lastPulseMs = 0;
+
+    function fireIosTaptic() {
+      if (!iosLabel) return;
+      try { iosLabel.click(); } catch (_) {}
+    }
+
+    function trigger(kind = 'tap') {
+      if (!state.hapticsEnabled) return;
+      const now = performance.now();
+      const minGap = kind === 'shatter' ? 0 : (kind === 'crit' ? 16 : 24);
+      if (now - lastPulseMs < minGap) return;
+      lastPulseMs = now;
+
+      if (navigator.vibrate) {
+        try {
+          if (kind === 'shatter') navigator.vibrate([20, 22, 34]);
+          else if (kind === 'crit') navigator.vibrate([12, 16, 16]);
+          else if (kind === 'ui') navigator.vibrate(8);
+          else navigator.vibrate(9);
+          return;
+        } catch (_) {}
+      }
+      if (isIOS) {
+        fireIosTaptic();
+        if (kind === 'shatter') setTimeout(fireIosTaptic, 42);
+      }
+    }
+
+    return { trigger };
+  })();
 
   function getActiveFlavorObj() {
     if (!state.activeSauce) return null;
@@ -5874,7 +6002,7 @@ window.GAME_ASSETS = {
   let chunkPoolIdx = 0;
 
   const SHARD_CANVAS_SZ = 124;
-  const shardPool = Array.from({ length: isTouchMobile ? 6 : 8 }, () => {
+  const shardPool = Array.from({ length: isTouchMobile ? 8 : 10 }, () => {
     const c = document.createElement('canvas');
     c.width = SHARD_CANVAS_SZ; c.height = SHARD_CANVAS_SZ;
     return { c, ctx: c.getContext('2d') };
@@ -6344,6 +6472,8 @@ window.GAME_ASSETS = {
     burntSwipe.dragY = 0;
     chipState.respawnAt = 0;
     chipState.respawnProg = playAnim ? 0.001 : 1;
+    chipState.respawnTilt = playAnim ? ((Math.random() < 0.5 ? -1 : 1) * (0.14 + Math.random() * 0.14)) : 0;
+    chipState.respawnLanded = !playAnim;
     chipState.sogginess = 0;
     chipState.soggyNotified = false;
     chipState.lastBakedSog = 0;
@@ -6626,6 +6756,29 @@ window.GAME_ASSETS = {
       bounced: false,
       life: 1.0
     });
+
+    // Scatter crisp omnidirectional 360° crumbs right from the freshly fractured chip rim!
+    const rimChipObj = CHIPS[state.currentChip] || CHIPS[0];
+    const rimCrumbs = isTouchMobile ? 5 : 8;
+    for (let i = 0; i < rimCrumbs; i++) {
+      const ang = (i / rimCrumbs) * Math.PI * 2 + (Math.random() - 0.5) * 0.55;
+      const cSpd = 95 + Math.random() * 175;
+      crumbs.push({
+        x: wx + (Math.random() - 0.5) * 14,
+        y: wy + (Math.random() - 0.5) * 14,
+        vx: Math.cos(ang) * cSpd + outX * 42,
+        vy: Math.sin(ang) * cSpd - 38,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 16,
+        sz: 2.6 + Math.random() * 3.8,
+        shape: i % 3,
+        isPiece: i < 2,
+        color: rimChipObj.crumbColors[i % rimChipObj.crumbColors.length],
+        bounced: false,
+        life: 0.95 + Math.random() * 0.3,
+        floorY: stageH - 12 - Math.random() * 20
+      });
+    }
 
     // Detach any sauce film, hanging drops & flecks that sat on the broken-off corner
     if (flavor) {
@@ -7539,22 +7692,32 @@ window.GAME_ASSETS = {
       hearts: [],
       blinkTimer: 2.2,
       blinkAmt: 0,
-      sniffPhase: 0
+      sniffPhase: 0,
+      // Active chip-striking helper state (strikes every 2.0s for +4,000 $ = 2,000 $/с!)
+      strikeTimer: 1.4,
+      strikeInterval: 2.0,
+      strikeAnim: 0,
+      strikeDidHit: false,
+      strikeHitX: 0,
+      strikeHitY: 0,
+      pawArcLife: 0,
+      pawArcX: 0,
+      pawArcY: 0,
+      pawArcFlip: 1
     }
   };
 
   function resizeSkyCanvas() {
-    if (!skyCanvas || !skyCtx) return;
+    if (!skyCanvas) return;
     const rect = gameShell.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    // Cap sky event canvas DPR to 1.0x on iOS/mobile (3x lower GPU fill-rate, soft glow particles stay silky!)
-    const maxSkyDpr = isTouchMobile ? 1.0 : (perfState.lite ? 1.25 : 1.75);
-    const dpr = Math.min(window.devicePixelRatio || 1, maxSkyDpr);
     skyW = rect.width;
     skyH = rect.height;
-    skyCanvas.width = Math.round(skyW * dpr);
-    skyCanvas.height = Math.round(skyH * dpr);
-    skyCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Keep non-zero backing metadata for compatibility while element stays display:none (all FX render in single 120Hz #fx-canvas!)
+    if (skyCanvas.width !== 2 || skyCanvas.height !== 2) {
+      skyCanvas.width = 2;
+      skyCanvas.height = 2;
+    }
   }
 
   const FW_PALETTES = [
@@ -7566,44 +7729,43 @@ window.GAME_ASSETS = {
 
   function spawnFireworkBurst(bx, by, palIdx, scaleMul = 1.0) {
     const pal = FW_PALETTES[palIdx != null ? (palIdx % FW_PALETTES.length) : Math.floor(Math.random() * FW_PALETTES.length)];
-    const outerCount = perfState.lite ? 28 : 54;
-    const innerCount = perfState.lite ? 12 : 22;
-    const ringBoost = (0.94 + Math.random() * 0.28) * scaleMul;
+    const outerCount = (perfState.lite || isTouchMobile) ? 20 : 38;
+    const innerCount = (perfState.lite || isTouchMobile) ? 9 : 16;
+    const ringBoost = (0.88 + Math.random() * 0.26) * scaleMul;
     for (let i = 0; i < outerCount; i++) {
       const ang = (i / outerCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.09;
-      const spd = (82 + Math.random() * 68) * ringBoost;
+      const spd = (76 + Math.random() * 60) * ringBoost;
       sceneEvent.sparks.push({
         x: bx, y: by,
-        ox: bx, oy: by,
         vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 10,
+        vy: Math.sin(ang) * spd - 8,
         life: 1.0,
-        decay: 0.46 + Math.random() * 0.26,
+        decay: 0.52 + Math.random() * 0.26,
         core: pal.core, mid: pal.mid, tail: pal.tail,
         twinkle: Math.random() * Math.PI * 2,
-        sz: 0.92 + Math.random() * 0.72,
-        trail: 0.22 + Math.random() * 0.14
+        sz: 1.0 + Math.random() * 0.65,
+        trail: 0.20 + Math.random() * 0.12
       });
     }
     for (let i = 0; i < innerCount; i++) {
       const ang = (i / innerCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.16;
-      const spd = (34 + Math.random() * 44) * ringBoost;
+      const spd = (32 + Math.random() * 40) * ringBoost;
       sceneEvent.sparks.push({
         x: bx, y: by,
-        ox: bx, oy: by,
         vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 6,
-        life: 0.94,
-        decay: 0.56 + Math.random() * 0.28,
+        vy: Math.sin(ang) * spd - 5,
+        life: 0.92,
+        decay: 0.62 + Math.random() * 0.28,
         core: '#ffffff', mid: pal.core, tail: pal.mid,
         twinkle: Math.random() * Math.PI * 2,
-        sz: 0.78 + Math.random() * 0.55,
-        trail: 0.18 + Math.random() * 0.10
+        sz: 0.85 + Math.random() * 0.5,
+        trail: 0.16 + Math.random() * 0.09
       });
     }
-    sceneEvent.skyFlashes.push({ x: bx, y: by, r: (96 + Math.random() * 52) * scaleMul, life: 1.0, spr: pal.spr });
-    if (sceneEvent.sparks.length > 340) sceneEvent.sparks.splice(0, sceneEvent.sparks.length - 340);
-    if (sceneEvent.skyFlashes.length > 10) sceneEvent.skyFlashes.shift();
+    sceneEvent.skyFlashes.push({ x: bx, y: by, r: (86 + Math.random() * 42) * scaleMul, life: 1.0, spr: pal.spr });
+    const maxSparks = (perfState.lite || isTouchMobile) ? 160 : 260;
+    if (sceneEvent.sparks.length > maxSparks) sceneEvent.sparks.splice(0, sceneEvent.sparks.length - maxSparks);
+    if (sceneEvent.skyFlashes.length > 8) sceneEvent.skyFlashes.shift();
     Sound.playFireworkPop();
   }
 
@@ -7613,23 +7775,24 @@ window.GAME_ASSETS = {
     sceneEvent.activeType = type;
     sceneEvent.activeElapsed = seedImmediately ? 18 : 0;
     sceneEvent.activeRem = durationSec;
+    const sw = stageW || 410;
+    const sh = stageH || 540;
     if (type === 'winter') {
       sceneEvent.rocketTimer = 0.22;
-      if (seedImmediately && skyW > 0) {
+      if (seedImmediately && sw > 0) {
         sceneEvent.sparks.length = 0;
         sceneEvent.skyFlashes.length = 0;
-        // 5 lush chrysanthemum starbursts arranged across the starry sky & behind HUD (matches Winter Night reference!)
-        spawnFireworkBurst(skyW * 0.37, skyH * 0.295, 0, 1.06); // Golden burst left-center above chip
-        spawnFireworkBurst(skyW * 0.65, skyH * 0.245, 1, 1.12); // Crimson-gold burst upper-right
-        spawnFireworkBurst(skyW * 0.77, skyH * 0.105, 2, 0.95); // Ice-blue burst behind top-right HUD
-        spawnFireworkBurst(skyW * 0.29, skyH * 0.125, 0, 0.92); // Warm golden crown behind balance card
-        spawnFireworkBurst(skyW * 0.62, skyH * 0.360, 1, 0.62); // Coral-crimson secondary rosette
+        // Festive starbursts positioned cleanly in upper stage sky behind chip at locked 120 FPS!
+        spawnFireworkBurst(sw * 0.28, sh * 0.22, 0, 1.02);
+        spawnFireworkBurst(sw * 0.72, sh * 0.19, 1, 1.08);
+        spawnFireworkBurst(sw * 0.52, sh * 0.14, 2, 0.92);
+        spawnFireworkBurst(sw * 0.24, sh * 0.34, 3, 0.72);
         for (const sp of sceneEvent.sparks) {
           const dtSim = 0.42;
           sp.x += sp.vx * dtSim;
-          sp.y += sp.vy * dtSim + 11;
+          sp.y += sp.vy * dtSim + 10;
           sp.vx *= 0.86;
-          sp.vy = sp.vy * 0.86 + 24;
+          sp.vy = sp.vy * 0.86 + 22;
           sp.life = 0.78 + Math.random() * 0.20;
         }
       }
@@ -7644,15 +7807,19 @@ window.GAME_ASSETS = {
       rc.idleTimer = 5.4;
       rc.bellyTimer = 0;
       rc.bellyBlend = 0;
+      rc.strikeTimer = 1.4;
+      rc.strikeAnim = 0;
+      rc.strikeDidHit = false;
+      rc.pawArcLife = 0;
       rc.hearts.length = 0;
       if (seedImmediately) {
         rc.progress = 1.0;
         rc.nx = 0.165;
         rc.yOff = 18;
         sceneEvent.leaves.length = 0;
-        const nLeaves = perfState.lite ? 14 : 24;
+        const nLeaves = (perfState.lite || isTouchMobile) ? 13 : 20;
         for (let i = 0; i < nLeaves; i++) {
-          sceneEvent.leaves.push(createSummerLeaf(Math.random() * (skyW || 410), Math.random() * (skyH || 844) * 0.74));
+          sceneEvent.leaves.push(createSummerLeaf(Math.random() * sw, 36 + Math.random() * (sh * 0.76)));
         }
       } else {
         rc.nx = -0.14;
@@ -7671,19 +7838,77 @@ window.GAME_ASSETS = {
   function createSummerLeaf(x, y) {
     const pal = LEAF_PALETTES[Math.floor(Math.random() * LEAF_PALETTES.length)];
     return {
-      x: x != null ? x : (-20 + Math.random() * ((skyW || 410) + 40)),
-      y: y != null ? y : (-16 - Math.random() * 40),
-      vx: 14 + Math.random() * 26,
-      vy: 28 + Math.random() * 34,
+      x: x != null ? x : (-16 + Math.random() * ((stageW || 410) + 32)),
+      y: y != null ? y : (16 + Math.random() * 34),
+      vx: 14 + Math.random() * 24,
+      vy: 28 + Math.random() * 32,
       rot: Math.random() * Math.PI * 2,
       vrot: (Math.random() - 0.5) * 2.4,
       swayPhase: Math.random() * Math.PI * 2,
       flipPhase: Math.random() * Math.PI * 2,
       flipSpd: 2.2 + Math.random() * 2.4,
-      sz: 7.5 + Math.random() * 6.5,
+      sz: 7.5 + Math.random() * 6.0,
       fill: pal[0], edge: pal[1], vein: pal[2],
       life: 1.0
     };
+  }
+
+  function triggerRaccoonChipStrike(rc) {
+    const side = rc.nx < 0.5 ? -1 : 1;
+    const hitX = chipCX + side * chipSize * 0.25;
+    const hitY = chipCY + chipSize * 0.16;
+    rc.strikeDidHit = true;
+    rc.pawArcLife = 1.0;
+    rc.pawArcX = hitX;
+    rc.pawArcY = hitY;
+    rc.pawArcFlip = side < 0 ? 1 : -1;
+
+    // 2,000 currency/sec helper reward (+4,000 $ every 2.0 seconds!)
+    const raccoonGain = Math.round(2000 * rc.strikeInterval);
+    state.coins += raccoonGain;
+    state.totalCoinsEarned += raccoonGain;
+    displayedCoins = state.coins;
+    if (typeof elCoinsDisp !== 'undefined' && elCoinsDisp) {
+      elCoinsDisp.textContent = formatNumber(Math.round(displayedCoins));
+    }
+
+    // Physical tactile bump on chip!
+    phys.scale = Math.max(0.86, phys.scale - 0.08);
+    phys.scaleVel += 0.65;
+    phys.rotVel += side * 1.45;
+    phys.offXVel += -side * 34;
+    phys.offYVel -= 38;
+    phys.flash = Math.max(phys.flash, 0.55);
+
+    // Translucent expanding shockwave ring + omnidirectional golden crumbs + cute paw coin text!
+    const chipObj = CHIPS[state.currentChip || 0] || CHIPS[0];
+    ripples.push({
+      x: hitX, y: hitY, r: 6, maxR: 48, life: 1.0,
+      isCrit: false, isToxic: false, isRingOnly: true, rays: 0, rot: 0
+    });
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2 + Math.random() * 0.5;
+      const spd = 85 + Math.random() * 115;
+      crumbs.push({
+        x: hitX, y: hitY,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 45,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 14,
+        sz: 2.8 + Math.random() * 3.0,
+        shape: i % 3,
+        color: chipObj.crumbColors[i % chipObj.crumbColors.length],
+        bounced: false,
+        life: 0.9,
+        floorY: stageH - 12 - Math.random() * 18
+      });
+    }
+    floatTexts.push({
+      x: hitX, y: hitY - 22, vy: -68,
+      text: '🐾 +' + formatNumber(raccoonGain),
+      isCrit: false, isDiamond: false, life: 1.05
+    });
+    Sound.playCrunch(false, false, 0.2, 0, state.currentChip);
   }
 
   function stepAndDrawSkyEvents(dt, nowSec) {
@@ -7755,12 +7980,35 @@ window.GAME_ASSETS = {
           rc.moving = Math.abs(dx) > 0.012;
           if (rc.moving) rc.walkPhase += dt * 15;
         } else if (rc.bellyTimer > 0) {
-          // Lying joyfully on his back wiggling paws! Pause roaming until belly rubs finish
+          // Lying joyfully on his back wiggling paws! Pause roaming & strikes until belly rubs finish
           rc.bellyTimer = Math.max(0, rc.bellyTimer - dt);
           rc.moving = false;
+          rc.strikeAnim = 0;
+        } else if (rc.strikeAnim > 0) {
+          // Active leap-and-paw-swipe animation hitting the chip for +2K/s!
+          rc.moving = false;
+          if (!rc.strikeFreeze) {
+            rc.strikeAnim += dt / 0.58;
+            if (rc.strikeAnim >= 0.45 && !rc.strikeDidHit) {
+              triggerRaccoonChipStrike(rc);
+            }
+            if (rc.strikeAnim >= 1.0) {
+              rc.strikeAnim = 0;
+              rc.strikeDidHit = false;
+              rc.joyBounce = 0.65;
+            }
+          }
         } else if (rc.bellyBlend < 0.08) {
-          // Periodic roaming across the Summer terrace screen!
-          if (!rc.moving) {
+          // Active helper timer: leaps up to strike the chip every 2.0s (+4,000 $ = 2,000 $/с)!
+          rc.strikeTimer -= dt;
+          if (rc.strikeTimer <= 0 && !chipState.shattering && !chipState.dissolving && !chipState.flicking && chipState.variant !== 'burnt') {
+            rc.strikeTimer = rc.strikeInterval;
+            rc.strikeAnim = 0.001;
+            rc.strikeDidHit = false;
+            rc.moving = false;
+            rc.facing = rc.nx < 0.5 ? 1 : -1;
+          } else if (!rc.moving) {
+            // Periodic roaming across the Summer terrace wooden tabletop!
             rc.idleTimer -= dt;
             if (rc.idleTimer <= 0) {
               let nextIdx = Math.floor(Math.random() * RACCOON_SPOTS.length);
@@ -7792,6 +8040,7 @@ window.GAME_ASSETS = {
             }
           }
         }
+        if (rc.pawArcLife > 0) rc.pawArcLife = Math.max(0, rc.pawArcLife - dt * 3.8);
         // Hard surface clamp: keeps paws & back strictly grounded on the wooden tabletop on EVERY screen aspect!
         rc.yOff = Math.max(12, Math.min(20, rc.yOff));
         if (rc.progress >= 0.99) {
@@ -7838,39 +8087,28 @@ window.GAME_ASSETS = {
       rc.progress = Math.max(0, rc.progress - dt * 2.2);
       rc.bellyTimer = 0;
       rc.bellyBlend = Math.max(0, rc.bellyBlend - dt * 5);
+      rc.strikeAnim = 0;
+      rc.pawArcLife = 0;
       rc.hearts.length = 0;
     }
 
-    if (!skyCtx || !skyW || !skyH) return;
-    const hasSkyWork = wantType === 'winter' || wantType === 'summer'
-      || sceneEvent.rockets.length > 0 || sceneEvent.sparks.length > 0
-      || sceneEvent.skyFlashes.length > 0 || sceneEvent.leaves.length > 0;
-    if (!hasSkyWork) {
-      if (skyCanvas.style.visibility !== 'hidden') {
-        skyCtx.clearRect(0, 0, skyW, skyH);
-        skyCanvas.style.visibility = 'hidden';
-      }
-      return;
-    }
-    if (skyCanvas.style.visibility === 'hidden') {
-      skyCanvas.style.visibility = 'visible';
-    }
-
-    skyCtx.clearRect(0, 0, skyW, skyH);
+    // ==================== UNIFIED 120 FPS FIREWORKS & SUMMER LEAVES IN #fx-canvas ====================
+    // Renders directly in the single stage canvas (eliminates #sky-event-canvas 15-layer DOM re-compositing stall on iPhone!)
+    if (!stageW || !stageH) return;
 
     if (wantType === 'winter') {
       sceneEvent.rocketTimer -= dt;
       if (sceneEvent.rocketTimer <= 0) {
-        const tx = skyW * (0.14 + Math.random() * 0.72);
-        const ty = skyH * (0.09 + Math.random() * 0.25);
+        const tx = stageW * (0.14 + Math.random() * 0.72);
+        const ty = stageH * (0.12 + Math.random() * 0.26);
         sceneEvent.rockets.push({
-          x: tx + (Math.random() - 0.5) * 44,
-          y: skyH * 0.62,
+          x: tx + (Math.random() - 0.5) * 38,
+          y: stageH * 0.64,
           tx, ty,
-          vx: 0, vy: -360 - Math.random() * 140,
+          vx: 0, vy: -320 - Math.random() * 120,
           pal: Math.floor(Math.random() * FW_PALETTES.length)
         });
-        sceneEvent.rocketTimer = perfState.lite ? (1.15 + Math.random() * 0.95) : (0.62 + Math.random() * 0.78);
+        sceneEvent.rocketTimer = (perfState.lite || isTouchMobile) ? (0.95 + Math.random() * 0.75) : (0.65 + Math.random() * 0.70);
       }
     }
 
@@ -7879,16 +8117,15 @@ window.GAME_ASSETS = {
       rk.x += (rk.tx - rk.x) * Math.min(1, dt * 3.2);
       rk.y += rk.vy * dt;
       rk.vy *= Math.pow(0.985, dt * 60);
-      skyCtx.save();
-      skyCtx.globalCompositeOperation = 'lighter';
-      skyCtx.strokeStyle = 'rgba(255, 232, 156, 0.85)';
-      skyCtx.lineWidth = 2.0;
-      skyCtx.lineCap = 'round';
-      skyCtx.beginPath();
-      skyCtx.moveTo(rk.x, rk.y);
-      skyCtx.lineTo(rk.x, rk.y + 18);
-      skyCtx.stroke();
-      skyCtx.restore();
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 232, 156, 0.88)';
+      ctx.lineWidth = 2.0;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(rk.x, rk.y);
+      ctx.lineTo(rk.x, rk.y + 16);
+      ctx.stroke();
+      ctx.restore();
       if (rk.y <= rk.ty || rk.vy > -65) {
         spawnFireworkBurst(rk.x, rk.y, rk.pal);
         sceneEvent.rockets.splice(i, 1);
@@ -7897,112 +8134,91 @@ window.GAME_ASSETS = {
 
     for (let i = sceneEvent.skyFlashes.length - 1; i >= 0; i--) {
       const fl = sceneEvent.skyFlashes[i];
-      fl.life -= dt * 1.45;
+      fl.life -= dt * 1.5;
       if (fl.life <= 0) { sceneEvent.skyFlashes.splice(i, 1); continue; }
-      skyCtx.save();
-      skyCtx.globalCompositeOperation = 'lighter';
-      skyCtx.globalAlpha = fl.life * (effectiveColorMode === 'dark' ? 0.52 : 0.34);
-      skyCtx.drawImage(fl.spr, fl.x - fl.r, fl.y - fl.r, fl.r * 2, fl.r * 2);
-      skyCtx.restore();
+      ctx.save();
+      if (!isTouchMobile) ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = fl.life * (effectiveColorMode === 'dark' ? 0.46 : 0.30);
+      drawSprSafe(ctx, fl.spr, fl.x - fl.r, fl.y - fl.r, fl.r * 2, fl.r * 2);
+      ctx.restore();
     }
 
     if (sceneEvent.sparks.length > 0) {
-      skyCtx.save();
-      skyCtx.globalCompositeOperation = 'lighter';
-      skyCtx.lineCap = 'round';
+      ctx.save();
+      if (!isTouchMobile) ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
       const spDrag = Math.pow(0.962, dt * 60);
       for (let i = sceneEvent.sparks.length - 1; i >= 0; i--) {
         const sp = sceneEvent.sparks[i];
         sp.vx *= spDrag;
-        sp.vy = sp.vy * spDrag + 54 * dt;
+        sp.vy = sp.vy * spDrag + 52 * dt;
         sp.x += sp.vx * dt;
         sp.y += sp.vy * dt;
         sp.life -= dt * sp.decay;
         if (sp.life <= 0) { sceneEvent.sparks.splice(i, 1); continue; }
 
-        const tw = sp.life < 0.42 ? (0.42 + 0.58 * Math.sin(nowSec * 26 + sp.twinkle)) : 1.0;
-        const a = Math.min(1, sp.life * 1.45) * tw;
-        const tr = sp.trail || 0.24;
+        const tw = sp.life < 0.42 ? (0.45 + 0.55 * Math.sin(nowSec * 24 + sp.twinkle)) : 1.0;
+        const a = Math.min(1, sp.life * 1.4) * tw;
+        const tr = sp.trail || 0.20;
         const trailX = sp.x - sp.vx * tr;
         const trailY = sp.y - sp.vy * tr;
-        const midX = (sp.x + trailX) * 0.5;
-        const midY = (sp.y + trailY) * 0.5;
 
-        // Silky thin outer chrysanthemum filament tail
-        skyCtx.globalAlpha = a * 0.54;
-        skyCtx.strokeStyle = sp.tail;
-        skyCtx.lineWidth = sp.sz * 0.95;
-        skyCtx.beginPath();
-        skyCtx.moveTo(midX, midY);
-        skyCtx.lineTo(trailX, trailY);
-        skyCtx.stroke();
+        ctx.globalAlpha = a * 0.85;
+        ctx.strokeStyle = sp.life > 0.45 ? sp.mid : sp.tail;
+        ctx.lineWidth = sp.sz * 1.25;
+        ctx.beginPath();
+        ctx.moveTo(sp.x, sp.y);
+        ctx.lineTo(trailX, trailY);
+        ctx.stroke();
 
-        // Bright luminous inner filament toward spark tip
-        skyCtx.globalAlpha = a * 0.88;
-        skyCtx.strokeStyle = sp.life > 0.48 ? sp.mid : sp.tail;
-        skyCtx.lineWidth = sp.sz * 1.15;
-        skyCtx.beginPath();
-        skyCtx.moveTo(sp.x, sp.y);
-        skyCtx.lineTo(midX, midY);
-        skyCtx.stroke();
-
-        // White-hot pinpoint star head
-        skyCtx.globalAlpha = a;
-        skyCtx.fillStyle = sp.core;
-        skyCtx.beginPath();
-        skyCtx.arc(sp.x, sp.y, sp.sz * 0.88, 0, Math.PI * 2);
-        skyCtx.fill();
+        ctx.globalAlpha = a;
+        ctx.fillStyle = sp.core;
+        ctx.fillRect(sp.x - sp.sz * 0.9, sp.y - sp.sz * 0.9, sp.sz * 1.8, sp.sz * 1.8);
       }
-      skyCtx.restore();
+      ctx.restore();
     }
 
     if (wantType === 'summer') {
-      const maxLeaves = perfState.lite ? 14 : 26;
+      const maxLeaves = (perfState.lite || isTouchMobile) ? 14 : 22;
       sceneEvent.leafTimer -= dt;
       if (sceneEvent.leafTimer <= 0 && sceneEvent.leaves.length < maxLeaves) {
         sceneEvent.leaves.push(createSummerLeaf(null, null));
-        sceneEvent.leafTimer = perfState.lite ? 0.45 : 0.22;
+        sceneEvent.leafTimer = (perfState.lite || isTouchMobile) ? 0.42 : 0.26;
       }
     }
 
     if (sceneEvent.leaves.length > 0) {
-      const nightDim = effectiveColorMode === 'dark' ? 0.78 : 0.96;
+      const nightDim = effectiveColorMode === 'dark' ? 0.80 : 0.96;
       for (let i = sceneEvent.leaves.length - 1; i >= 0; i--) {
         const lf = sceneEvent.leaves[i];
-        const breeze = Math.sin(nowSec * 1.9 + lf.swayPhase) * 26;
+        const breeze = Math.sin(nowSec * 1.9 + lf.swayPhase) * 24;
         lf.x += (lf.vx + breeze) * dt;
         lf.y += lf.vy * dt;
         lf.rot += (lf.vrot + Math.cos(nowSec * 2.2 + lf.swayPhase) * 0.8) * dt;
         lf.flipPhase += lf.flipSpd * dt;
-        if (lf.y > skyH * 0.80 || lf.x > skyW + 30) {
+        if (lf.y > stageH - 12 || lf.x > stageW + 26) {
           sceneEvent.leaves.splice(i, 1);
           continue;
         }
-        const fadeOut = lf.y > skyH * 0.68 ? Math.max(0, 1 - (lf.y - skyH * 0.68) / (skyH * 0.12)) : 1;
+        const fadeOut = lf.y > stageH - 64 ? Math.max(0, (stageH - 12 - lf.y) / 52) : 1;
         const flipScaleY = 0.34 + 0.66 * Math.abs(Math.cos(lf.flipPhase));
-        skyCtx.save();
-        skyCtx.globalAlpha = nightDim * fadeOut;
-        skyCtx.translate(lf.x, lf.y);
-        skyCtx.rotate(lf.rot);
-        skyCtx.scale(1, flipScaleY);
+        ctx.save();
+        ctx.globalAlpha = nightDim * fadeOut;
+        ctx.translate(lf.x, lf.y);
+        ctx.rotate(lf.rot);
+        ctx.scale(1, flipScaleY);
         const s = lf.sz;
-        skyCtx.fillStyle = lf.fill;
-        skyCtx.strokeStyle = lf.edge;
-        skyCtx.lineWidth = 0.85;
-        skyCtx.beginPath();
-        skyCtx.moveTo(-s, 0);
-        skyCtx.quadraticCurveTo(-s * 0.2, -s * 0.68, s, 0);
-        skyCtx.quadraticCurveTo(-s * 0.2, s * 0.68, -s, 0);
-        skyCtx.closePath();
-        skyCtx.fill();
-        skyCtx.stroke();
-        skyCtx.strokeStyle = lf.vein;
-        skyCtx.lineWidth = 0.8;
-        skyCtx.beginPath();
-        skyCtx.moveTo(-s * 0.95, 0);
-        skyCtx.quadraticCurveTo(0, -s * 0.08, s * 0.82, 0);
-        skyCtx.stroke();
-        skyCtx.restore();
+        ctx.fillStyle = lf.fill;
+        ctx.strokeStyle = lf.edge;
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(-s, 0);
+        ctx.quadraticCurveTo(-s * 0.2, -s * 0.66, s, 0);
+        ctx.quadraticCurveTo(-s * 0.2, s * 0.66, -s, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
       }
     }
   }
@@ -8029,6 +8245,7 @@ window.GAME_ASSETS = {
     rc.petCount += 1;
     canvas.dataset.raccoonState = 'belly';
     Sound.playRaccoonChirp();
+    Haptics.trigger('ui');
     // Burst of cute floating hearts & sparkles!
     const hx = tapX != null ? tapX : rc.drawX;
     const hy = tapY != null ? tapY : (rc.drawY - 28 * rc.drawSc);
@@ -8080,49 +8297,87 @@ window.GAME_ASSETS = {
 
     const isNight = effectiveColorMode === 'dark';
     const sc = Math.min(1.06, Math.max(0.84, stageW / 394));
-    // Strictly grounded walk hop & soft roll hop + tall-screen (iPhone 17 Pro Max 956pt) plank alignment!
+    // Strictly grounded walk hop, roll hop & active chip-striking parabolic leap!
     const walkHop = rc.moving ? Math.abs(Math.sin(rc.walkPhase)) * 3.0 : 0;
     const rollHop = Math.sin(rc.bellyBlend * Math.PI) * 5.2;
     const tallShift = Math.max(0, stageH - 505) * 0.075;
     const clampedYOff = Math.max(5, Math.min(20, rc.yOff - tallShift));
-    const baseX = rc.nx * stageW;
-    const baseY = stageH - clampedYOff - walkHop - rollHop;
+    const homeX = rc.nx * stageW;
+    const homeY = stageH - clampedYOff;
+
+    let strikeOffX = 0, strikeOffY = 0, strikeRot = 0, strikeSqX = 1, strikeSqY = 1;
+    if (rc.strikeAnim > 0 && rc.bellyBlend < 0.2) {
+      const p = rc.strikeAnim;
+      const side = rc.nx < 0.5 ? -1 : 1;
+      const targetDx = (chipCX + side * chipSize * 0.26) - homeX;
+      const targetDy = (chipCY + chipSize * 0.24) - homeY;
+      if (p < 0.18) {
+        // Cute anticipation crouch on tabletop before leaping!
+        const c = Math.sin((p / 0.18) * Math.PI * 0.5);
+        strikeSqX = 1 + c * 0.13;
+        strikeSqY = 1 - c * 0.16;
+        strikeOffY = c * 3;
+      } else if (p < 0.86) {
+        // Parabolic springy leap up to smack the chip & return cleanly onto the table!
+        const t = (p - 0.18) / 0.68; // 0 -> 1
+        const arc = Math.sin(t * Math.PI);
+        const apexBoost = Math.pow(arc, 0.85);
+        strikeOffX = targetDx * apexBoost * 0.72;
+        strikeOffY = targetDy * apexBoost * 0.78 - arc * 26;
+        strikeRot = (t < 0.45 ? -0.22 : 0.26) * arc;
+        strikeSqX = 1 - arc * 0.06;
+        strikeSqY = 1 + arc * 0.08;
+      } else {
+        // Cushioned landing squash back on wooden tabletop
+        const lt = (p - 0.86) / 0.14;
+        const sq = Math.sin(lt * Math.PI);
+        strikeSqX = 1 + sq * 0.12;
+        strikeSqY = 1 - sq * 0.12;
+      }
+    }
+
+    const baseX = homeX + strikeOffX;
+    const baseY = homeY - walkHop - rollHop + strikeOffY;
 
     rc.drawX = baseX;
-    rc.drawY = stageH - clampedYOff;
+    rc.drawY = homeY;
     rc.drawSc = sc;
 
     // Expose live hitbox & state on canvas dataset for crisp E2E testing
-    canvas.dataset.raccoonState = rc.bellyTimer > 0 ? 'belly' : (rc.moving ? 'move' : 'sit');
+    canvas.dataset.raccoonState = rc.bellyTimer > 0 ? 'belly' : (rc.strikeAnim > 0 ? 'strike' : (rc.moving ? 'move' : 'sit'));
     canvas.dataset.raccoonX = String(Math.round(baseX));
-    canvas.dataset.raccoonY = String(Math.round(rc.drawY - 24 * sc));
+    canvas.dataset.raccoonY = String(Math.round(homeY - 24 * sc));
 
     const joyPop = 1 + Math.sin(rc.joyBounce * Math.PI) * 0.10;
     const breathe = 1 + Math.sin(nowSec * 2.5) * 0.020;
+
+    // 1. Soft grounded contact shadow anchored strictly ON the wooden planks (shrinks & softens mid-leap!)
+    const airLift = Math.max(0, -strikeOffY);
+    const shScale = Math.max(0.48, 1 - airLift / 220);
+    ctx.save();
+    ctx.translate(baseX, homeY);
+    ctx.scale(sc * shScale, sc * shScale);
+    ctx.globalAlpha = (isNight ? 0.64 : 0.46) * Math.max(0.32, 1 - (walkHop + rollHop + airLift * 0.55) / 110);
+    drawSprSafe(ctx, isNight ? fxSprites.shadowNight : fxSprites.shadowWarm, -54, -6, 108, 20);
+    ctx.restore();
 
     ctx.save();
     ctx.translate(baseX, baseY);
     ctx.scale(sc, sc);
 
-    // 1. Soft grounded contact shadow squarely on the wooden planks
+    // Flip horizontally to face movement / chip strike target
     ctx.save();
-    ctx.globalAlpha = (isNight ? 0.66 : 0.48) * Math.max(0.65, 1 - (walkHop + rollHop) / 22);
-    ctx.drawImage(isNight ? fxSprites.shadowNight : fxSprites.shadowWarm, -54, -6 + walkHop + rollHop, 108, 20);
-    ctx.restore();
-
-    // Flip horizontally to face movement / tabletop side
-    ctx.save();
-    ctx.scale(rc.facing * joyPop, joyPop);
+    ctx.scale(rc.facing * joyPop * strikeSqX, joyPop * strikeSqY);
 
     if (rc.bellyBlend < 0.5 || !imgBellyBody || !imgBellyBody.complete || !imgBellyBody.naturalWidth) {
-      // ---- PHOTOREALISTIC ADORABLE SITTING / ROAMING BABY RACCOON ----
+      // ---- PHOTOREALISTIC ADORABLE SITTING / ROAMING / LEAP-STRIKING BABY RACCOON ----
       const flipTilt = rc.bellyBlend * 0.85;
       const trotPitch = rc.moving ? Math.sin(rc.walkPhase) * 0.075 : Math.sin(nowSec * 1.4) * 0.016;
       const trotSquashX = rc.moving ? (1 + Math.cos(rc.walkPhase * 2) * 0.04) : 1;
       const trotSquashY = rc.moving ? (1 - Math.cos(rc.walkPhase * 2) * 0.04) : breathe;
 
       ctx.save();
-      ctx.rotate(trotPitch - flipTilt);
+      ctx.rotate(trotPitch - flipTilt + strikeRot);
       ctx.scale(trotSquashX, trotSquashY);
       ctx.drawImage(imgSit, -52, -62, 104, 69);
 
@@ -8230,6 +8485,23 @@ window.GAME_ASSETS = {
     for (const h of rc.hearts) {
       drawCuteHeart(h.x, h.y, h.sz * (0.65 + 0.35 * Math.sin(h.life * Math.PI)), h.col, Math.min(1, h.life * 1.4));
     }
+
+    // Playful golden paw-swipe crescent arc at chip impact point!
+    if (rc.pawArcLife > 0.02) {
+      ctx.save();
+      ctx.translate(rc.pawArcX, rc.pawArcY);
+      ctx.scale(rc.pawArcFlip, 1);
+      ctx.globalAlpha = rc.pawArcLife * 0.92;
+      ctx.strokeStyle = '#fff3a8';
+      ctx.lineWidth = 4.2 * rc.pawArcLife;
+      ctx.lineCap = 'round';
+      for (let k = -1; k <= 1; k++) {
+        ctx.beginPath();
+        ctx.arc(k * 7, k * 5, 22 + (1 - rc.pawArcLife) * 14, -Math.PI * 0.65, Math.PI * 0.15);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   // ==================== PHYSICS PARTICLE POOLS ====================
@@ -8249,7 +8521,8 @@ window.GAME_ASSETS = {
   const surfaceToxBlobs = [];   // Corrosive neon-green acid bubbles sliding on chip 3D slope!
   const toxClouds = [];         // Buoyant toxic vapor clouds pushed by tap shockwaves!
   const toxArcs = [];           // Radioactive plasma arcs during high toxicity / Overdrive
-  const ripples = [];           // Tap impact shockwave rings + comic sparks
+  const ripples = [];           // Translucent expanding shockwave rings from tap & blast points
+  const explosionFlashes = [];  // Compact core explosion glow pulse on full chip shatter
   const floatTexts = [];        // Floating coin/shatter numbers
   const ambientMotes = [];      // Warm bokeh dust / rising embers
 
@@ -8395,82 +8668,136 @@ window.GAME_ASSETS = {
     displayedCoins = state.coins;
     syncHudAndStatuses();
 
-    // Pre-bake 8 jagged radial shards ONCE onto reusable 124x124 pooled canvases -> ZERO per-frame ctx.clip() at 120Hz!
+    // Mini-explosion: carve compact, jagged physical chip pieces from randomized regions of the remaining chip!
     const shardCount = shardPool.length;
-    const angles = [];
-    for (let i = 0; i < shardCount; i++) {
-      angles.push((i / shardCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.28);
-    }
-    angles.sort((a, b) => a - b);
-
-    const cxLocal = Math.max(-0.15, Math.min(0.15, liveCenterX));
-    const cyLocal = Math.max(-0.15, Math.min(0.15, liveCenterY));
     const srcShatterBuf = (flavor && sauceMassTotal > 0.08) ? compositeChipBuf : chipBuf;
-    const sScale = SHARD_CANVAS_SZ / BUF_S;
+    const blastX = (typeof impactX === 'number' && !Number.isNaN(impactX)) ? impactX : (chipCX + phys.offX);
+    const blastY = (typeof impactY === 'number' && !Number.isNaN(impactY)) ? impactY : (chipCY + phys.offY);
     shatterShards.length = 0;
 
     for (let i = 0; i < shardCount; i++) {
-      const a0 = angles[i];
-      const a1 = i + 1 < shardCount ? angles[i + 1] : angles[0] + Math.PI * 2;
-      const aMid = (a0 + a1) * 0.5;
-      const rOuter = 0.58;
-      const jag0 = (Math.random() - 0.5) * 0.09;
-      const jag1 = (Math.random() - 0.5) * 0.09;
-      const poly = [
-        { x: cxLocal, y: cyLocal },
-        { x: cxLocal + Math.cos(a0 + jag0) * (rOuter * 0.45), y: cyLocal + Math.sin(a0 + jag0) * (rOuter * 0.45) },
-        { x: cxLocal + Math.cos(a0) * rOuter, y: cyLocal + Math.sin(a0) * rOuter },
-        { x: cxLocal + Math.cos(aMid) * (rOuter * 1.06), y: cyLocal + Math.sin(aMid) * (rOuter * 1.06) },
-        { x: cxLocal + Math.cos(a1) * rOuter, y: cyLocal + Math.sin(a1) * rOuter },
-        { x: cxLocal + Math.cos(a1 + jag1) * (rOuter * 0.45), y: cyLocal + Math.sin(a1 + jag1) * (rOuter * 0.45) }
-      ];
+      const aDir = (i / shardCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.34;
+      const distNorm = (i < 2) ? (0.04 + Math.random() * 0.08) : (0.14 + Math.random() * 0.16);
+      const pieceCX = Math.max(-0.24, Math.min(0.24, liveCenterX + Math.cos(aDir) * distNorm));
+      const pieceCY = Math.max(-0.24, Math.min(0.24, liveCenterY + Math.sin(aDir) * distNorm));
+      const pieceR = 0.095 + Math.random() * 0.055;
+      const verts = 5 + (i % 3);
+
       const slot = shardPool[i];
       const sc = slot.ctx;
+      const halfSz = SHARD_CANVAS_SZ * 0.5;
       sc.clearRect(0, 0, SHARD_CANVAS_SZ, SHARD_CANVAS_SZ);
       sc.save();
       sc.beginPath();
-      for (let k = 0; k < poly.length; k++) {
-        const px = (poly[k].x + 0.5) * SHARD_CANVAS_SZ;
-        const py = (poly[k].y + 0.5) * SHARD_CANVAS_SZ;
-        if (k === 0) sc.moveTo(px, py);
-        else sc.lineTo(px, py);
+      for (let v = 0; v < verts; v++) {
+        const va = (v / verts) * Math.PI * 2 + (Math.random() - 0.5) * 0.42;
+        const vr = pieceR * (0.62 + Math.random() * 0.54) * BUF_S;
+        const vx = halfSz + Math.cos(va) * vr;
+        const vy = halfSz + Math.sin(va) * vr;
+        if (v === 0) sc.moveTo(vx, vy);
+        else sc.lineTo(vx, vy);
       }
       sc.closePath();
       sc.clip();
-      sc.drawImage(srcShatterBuf, 0, 0, SHARD_CANVAS_SZ, SHARD_CANVAS_SZ);
+      // Sample the real textured chip surface centered on (pieceCX, pieceCY)
+      sc.drawImage(
+        srcShatterBuf,
+        halfSz - (pieceCX + 0.5) * BUF_S,
+        halfSz - (pieceCY + 0.5) * BUF_S,
+        BUF_S,
+        BUF_S
+      );
+      // Crisp bright snapped-crust rim masked STRICTLY onto opaque chip pixels (ZERO floating wireframe in empty air!)
+      sc.globalCompositeOperation = 'source-atop';
+      sc.strokeStyle = 'rgba(255, 246, 206, 0.78)';
+      sc.lineWidth = 2.4;
+      sc.stroke();
       sc.restore();
 
-      const spd = 165 + Math.random() * 195;
+      const wx = chipCX + phys.offX + pieceCX * chipSize;
+      const wy = chipCY + phys.offY + pieceCY * chipSize;
+      const outAng = Math.atan2(wy - blastY, wx - blastX) + (Math.random() - 0.5) * 0.42;
+      const spd = 210 + Math.random() * 255;
       shatterShards.push({
         img: slot.c,
-        x: chipCX + phys.offX,
-        y: chipCY + phys.offY,
-        vx: Math.cos(aMid) * spd + (Math.random() - 0.5) * 55,
-        vy: Math.sin(aMid) * spd - 110 - Math.random() * 70,
-        rot: phys.rot,
-        vrot: (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 7),
-        size: chipSize,
-        floorY: floorY - Math.random() * 18,
+        x: wx,
+        y: wy,
+        vx: Math.cos(outAng) * spd,
+        vy: Math.sin(outAng) * spd - (115 + Math.random() * 105),
+        rot: phys.rot + (Math.random() - 0.5) * 0.8,
+        vrot: (Math.random() < 0.5 ? -1 : 1) * (6.5 + Math.random() * 9.5),
+        size: chipSize * (SHARD_CANVAS_SZ / BUF_S) * (0.76 + Math.random() * 0.24),
+        floorY: floorY - Math.random() * 20,
         bounced: false,
-        life: 1.0
+        life: 1.05 + Math.random() * 0.22
       });
     }
 
-    for (let i = 0; i < 18; i++) {
-      const ang = Math.random() * Math.PI * 2;
-      const spd = 130 + Math.random() * 240;
+    // Mini-explosion core flash + smaller physical flying crispy chunks + 360° omnidirectional crumbs!
+    explosionFlashes.push({
+      x: blastX,
+      y: blastY,
+      r: chipSize * 0.16,
+      maxR: chipSize * 0.78,
+      life: 1.0,
+      isToxic: overdrive
+    });
+
+    const miniPieces = isTouchMobile ? 10 : 14;
+    for (let i = 0; i < miniPieces; i++) {
+      const ang = (i / miniPieces) * Math.PI * 2 + (Math.random() - 0.5) * 0.38;
+      const spd = 175 + Math.random() * 270;
       crumbs.push({
-        x: chipCX + (Math.random() - 0.5) * chipSize * 0.3,
-        y: chipCY + (Math.random() - 0.5) * chipSize * 0.3,
+        x: blastX + Math.cos(ang) * (8 + Math.random() * chipSize * 0.18),
+        y: blastY + Math.sin(ang) * (8 + Math.random() * chipSize * 0.18),
         vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 90,
+        vy: Math.sin(ang) * spd - (95 + Math.random() * 90),
         rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 14,
-        sz: 4 + Math.random() * 5.5,
+        vrot: (Math.random() - 0.5) * 20,
+        sz: 6.0 + Math.random() * 4.8,
+        shape: i % 3,
+        isPiece: true,
         color: chipObj.crumbColors[i % chipObj.crumbColors.length],
         bounced: false,
-        life: 1.1,
-        floorY: floorY - Math.random() * 22
+        life: 1.15 + Math.random() * 0.2,
+        floorY: floorY - Math.random() * 24
+      });
+    }
+
+    const blastCrumbs = isTouchMobile ? 18 : 26;
+    for (let i = 0; i < blastCrumbs; i++) {
+      const ang = (i / blastCrumbs) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+      const spd = 140 + Math.random() * 310;
+      crumbs.push({
+        x: blastX + (Math.random() - 0.5) * chipSize * 0.24,
+        y: blastY + (Math.random() - 0.5) * chipSize * 0.24,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - (70 + Math.random() * 95),
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 18,
+        sz: 2.8 + Math.random() * 4.4,
+        shape: (i + 1) % 3,
+        isPiece: false,
+        color: chipObj.crumbColors[i % chipObj.crumbColors.length],
+        bounced: false,
+        life: 1.05 + Math.random() * 0.25,
+        floorY: floorY - Math.random() * 24
+      });
+    }
+
+    // Mini-explosion billowing flavor dust cloud
+    for (let i = 0; i < (isTouchMobile ? 3 : 5); i++) {
+      const ang = (i / 5) * Math.PI * 2 + Math.random() * 0.4;
+      const spd = 45 + Math.random() * 75;
+      dustPuffs.push({
+        x: blastX + Math.cos(ang) * 14,
+        y: blastY + Math.sin(ang) * 14,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 20,
+        r: 22 + Math.random() * 14,
+        grow: 48 + Math.random() * 20,
+        color: chipObj.dustColor || 'rgba(255, 210, 108, 0.34)',
+        life: 0.78 + Math.random() * 0.22
       });
     }
 
@@ -8528,8 +8855,12 @@ window.GAME_ASSETS = {
     }
 
     ripples.push({
-      x: chipCX, y: chipCY, r: 16, maxR: chipSize * 0.72, life: 1.0,
-      isCrit: true, isToxic: overdrive, rays: 8, rot: Math.random() * Math.PI
+      x: blastX, y: blastY, r: 14, maxR: chipSize * 0.86, life: 1.0, decay: 2.15,
+      isCrit: true, isToxic: overdrive, isWave: true, rays: 8, rot: Math.random() * Math.PI
+    });
+    ripples.push({
+      x: blastX, y: blastY, r: 8, maxR: chipSize * 0.56, life: 1.0, decay: 2.9,
+      isCrit: true, isToxic: overdrive, isWave: true, rays: 0, rot: 0
     });
 
     floatTexts.push({
@@ -8545,10 +8876,8 @@ window.GAME_ASSETS = {
       });
     }
 
-    triggerStageShake(6.5);
-    if (state.soundEnabled && navigator.vibrate) {
-      try { navigator.vibrate([18, 22, 32]); } catch (_) {}
-    }
+    triggerStageShake(6.8);
+    Haptics.trigger('shatter');
     Sound.playShatter(chipState.sogginess);
     syncIntegrityHud();
     saveState();
@@ -8562,60 +8891,70 @@ window.GAME_ASSETS = {
     const toxLvl = overdrive ? 1 : Math.max(getActiveToxinObj() ? 0.45 : 0, state.toxicity / 100);
     const sog = chipState.sogginess;
 
-    // Tier-scaled shockwave impact ring(s): richer rays & double burst on expensive chips!
-    const baseMaxR = (isCrit ? 62 : 40) + tier * 10;
-    ripples.push({
-      x, y, r: 8, maxR: baseMaxR, life: 1,
-      isCrit, isToxic: overdrive, rays: (isCrit ? 6 : 4) + tier * 2, rot: Math.random() * Math.PI
-    });
-    if (tier >= 2) {
+    // Translucent expanding shockwave rings radiating directly from tap point (x, y)!
+    const baseMaxR = (isCrit ? 88 : 66) + tier * 11;
+    if (ripples.length < (isTouchMobile ? 12 : 20)) {
       ripples.push({
-        x, y, r: 4, maxR: baseMaxR * 0.62, life: 0.9,
-        isCrit: true, isToxic: overdrive, rays: 4 + tier, rot: Math.random() * Math.PI
+        x, y, r: 6, maxR: baseMaxR, life: 1.0, decay: 2.35,
+        isCrit, isToxic: overdrive, isWave: true, rays: (isCrit ? 6 : 0), rot: Math.random() * Math.PI
+      });
+      ripples.push({
+        x, y, r: 3, maxR: baseMaxR * 0.64, life: 0.96, decay: 3.15,
+        isCrit: isCrit || tier >= 2, isToxic: overdrive, isWave: true, rays: 0, rot: 0
       });
     }
 
-    // Tier-scaled crunchy potato crumbs (higher-tier chips shed richer, livelier bursts!)
-    const baseCrumbs = (isCrit ? 10 : 5) + tier * 3;
-    const crumbCount = Math.max(2, Math.round(baseCrumbs * (1 - sog * 0.55)));
-    for (let i = 0; i < crumbCount; i++) {
-      const ang = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7 + (Math.random() - 0.5) * 1.5;
-      const spd = ((isCrit ? 150 : 95) + tier * 18 + Math.random() * 145) * (1 - sog * 0.58);
-      crumbs.push({
-        x: x + (Math.random() - 0.5) * 24,
-        y: y + (Math.random() - 0.5) * 20,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 45 * (1 - sog * 0.65),
-        rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 12 * (1 - sog * 0.5),
-        sz: (3.0 + tier * 0.35 + Math.random() * 4.2) * (1 - sog * 0.15),
-        color: chip.crumbColors[i % chip.crumbColors.length],
-        bounced: false,
-        life: 1,
-        floorY: stageH - 12 - Math.random() * 22
-      });
+    // 360° omnidirectional flying crunchy potato crumbs on EVERY tap & deformation!
+    const maxCrumbPool = isTouchMobile ? 42 : 76;
+    const baseCrumbs = (isCrit ? 12 : 7) + tier * (isTouchMobile ? 2 : 3);
+    const crumbCount = Math.max(3, Math.round(baseCrumbs * (1 - sog * 0.48)));
+    if (crumbs.length < maxCrumbPool) {
+      const toAdd = Math.min(crumbCount, maxCrumbPool - crumbs.length);
+      for (let i = 0; i < toAdd; i++) {
+        const ang = (i / toAdd) * Math.PI * 2 + (Math.random() - 0.5) * 0.62;
+        const spd = ((isCrit ? 155 : 105) + tier * 18 + Math.random() * 160) * (1 - sog * 0.52);
+        crumbs.push({
+          x: x + Math.cos(ang) * (4 + Math.random() * 12),
+          y: y + Math.sin(ang) * (4 + Math.random() * 10),
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 36 * (1 - sog * 0.55),
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 15 * (1 - sog * 0.45),
+          sz: (2.8 + tier * 0.35 + Math.random() * 4.2) * (1 - sog * 0.14),
+          shape: i % 3,
+          isPiece: isCrit && i < 2,
+          color: chip.crumbColors[i % chip.crumbColors.length],
+          bounced: false,
+          life: 0.95 + Math.random() * 0.2,
+          floorY: stageH - 12 - Math.random() * 22
+        });
+      }
     }
 
-    // TIER-SCALED FLYING SPICES & SEASONING CLOUDS (more vivid spices & flavor puffs as chip price rises!)
+    // TIER-SCALED FLYING SPICES & SEASONING CLOUDS (pool-capped on iOS so 120 FPS stays locked during furious tapping!)
+    const maxSpicePool = isTouchMobile ? 46 : 95;
     const spiceColors = chip.spiceColors || ['#fff4c4', '#ff6a18'];
-    const spiceCount = Math.round(((isCrit ? 11 : 6) + tier * (isCrit ? 11 : 7)) * (1 - sog * 0.35));
-    for (let i = 0; i < spiceCount; i++) {
-      const ang = Math.random() * Math.PI * 2;
-      const spd = 90 + tier * 34 + Math.random() * (155 + tier * 40);
-      const isSparkle = tier >= 2 && (i % 4 === 0);
-      spices.push({
-        x: x + (Math.random() - 0.5) * (20 + tier * 7),
-        y: y + (Math.random() - 0.5) * (18 + tier * 6),
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - (38 + tier * 16),
-        rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 16,
-        rw: (isSparkle ? 4.6 : 2.3) + Math.random() * (2.2 + tier * 0.45),
-        rh: (isSparkle ? 4.6 : 1.35) + Math.random() * 1.4,
-        color: spiceColors[i % spiceColors.length],
-        isSparkle,
-        life: 0.90 + Math.random() * 0.48
-      });
+    const spiceCount = Math.round(((isCrit ? 10 : 6) + tier * (isTouchMobile ? (isCrit ? 6 : 4) : (isCrit ? 11 : 7))) * (1 - sog * 0.35));
+    if (spices.length < maxSpicePool) {
+      const spToAdd = Math.min(spiceCount, maxSpicePool - spices.length);
+      for (let i = 0; i < spToAdd; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 90 + tier * 34 + Math.random() * (155 + tier * 40);
+        const isSparkle = tier >= 2 && (i % 4 === 0);
+        spices.push({
+          x: x + (Math.random() - 0.5) * (20 + tier * 7),
+          y: y + (Math.random() - 0.5) * (18 + tier * 6),
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - (38 + tier * 16),
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 16,
+          rw: (isSparkle ? 4.6 : 2.3) + Math.random() * (2.2 + tier * 0.45),
+          rh: (isSparkle ? 4.6 : 1.35) + Math.random() * 1.4,
+          color: spiceColors[i % spiceColors.length],
+          isSparkle,
+          life: 0.88 + Math.random() * 0.42
+        });
+      }
     }
 
     // Billowing seasoned flavor/cheese dust puffs on Lay's (subtle), Pringles (medium), Cheetos (explosive orange cheddar cloud!)
@@ -9192,9 +9531,7 @@ window.GAME_ASSETS = {
       if (isCrit) {
         triggerStageShake(3.6);
       }
-      if (state.soundEnabled && navigator.vibrate) {
-        try { navigator.vibrate(isCrit ? 16 : 9); } catch (_) {}
-      }
+      Haptics.trigger(isCrit ? 'crit' : 'tap');
       if (!poppedBubble) Sound.playCrunch(isCrit, !!getActiveFlavorObj(), dmgRatio, sog, state.currentChip);
       spawnTapFX(x, y, gain, isCrit, gotDiamond);
       syncIntegrityHud();
@@ -10264,13 +10601,13 @@ window.GAME_ASSETS = {
           );
         }
         ctx.lineTo(x1, y1);
-        // Fast dual-stroke luminous plasma glow (ZERO expensive shadowBlur on weak hardware!)
-        ctx.globalCompositeOperation = 'lighter';
+        // Fast dual-stroke luminous plasma glow (ZERO shadowBlur & ZERO iOS Metal render-pass flush!)
+        if (!isTouchMobile) ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = a.life * 0.42;
         ctx.strokeStyle = '#38ff5a';
         ctx.lineWidth = 7.0;
         ctx.stroke();
-        ctx.globalCompositeOperation = 'source-over';
+        if (!isTouchMobile) ctx.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = a.life;
         ctx.strokeStyle = '#d4ffd0';
         ctx.lineWidth = 2.0;
@@ -10640,7 +10977,27 @@ window.GAME_ASSETS = {
         Sound.playRespawn();
       }
     } else if (chipState.respawnProg < 1) {
-      chipState.respawnProg = Math.min(1, chipState.respawnProg + dt * 3.6);
+      chipState.respawnProg = Math.min(1, chipState.respawnProg + dt * 3.0);
+      if (chipState.respawnProg >= 0.66 && !chipState.respawnLanded) {
+        chipState.respawnLanded = true;
+        phys.scale = 0.87;
+        phys.scaleVel = 2.6;
+        phys.offYVel = 86;
+        phys.rotVel += (chipState.respawnTilt || 0) * -4.2;
+        ripples.push({
+          x: chipCX,
+          y: chipCY + chipSize * 0.06,
+          r: 12,
+          maxR: chipSize * 0.52,
+          life: 0.9,
+          decay: 2.8,
+          isCrit: false,
+          isToxic: isOverdriveActive(),
+          isWave: true,
+          rays: 0,
+          rot: 0
+        });
+      }
     }
 
     // Soggy chip becomes softer, heavier & sluggishly rubbery instead of crisp rigid bounce!
@@ -10663,9 +11020,20 @@ window.GAME_ASSETS = {
     if (phys.flash > 0) phys.flash = Math.max(0, phys.flash - dt * 5);
     if (phys.soggyWave > 0) phys.soggyWave = Math.max(0, phys.soggyWave - dt * 2.4);
 
+    // Overhead gravity drop-in when a fresh chip replaces a shattered/dissolved one!
     const rp = chipState.respawnProg;
-    const elasticScale = rp >= 1 ? 1 : (1 - Math.pow(2, -10 * rp) * Math.cos(rp * Math.PI * 2.5));
-    const dropOffset = rp >= 1 ? 0 : -(1 - rp) * (1 - rp) * 44;
+    let elasticScale = 1;
+    let dropOffset = 0;
+    if (rp < 0.66) {
+      const fallT = rp / 0.66;
+      dropOffset = -(1 - fallT * fallT) * (chipCY + chipSize * 0.48);
+      elasticScale = 0.88 + 0.12 * fallT;
+      phys.rot = (chipState.respawnTilt || 0) * (1 - fallT);
+    } else if (rp < 1) {
+      const setT = (rp - 0.66) / 0.34;
+      elasticScale = 1 + Math.sin(setT * Math.PI) * 0.04;
+      dropOffset = 0;
+    }
 
     const dmgRatio = 1 - chipState.hp / chipState.maxHp;
     const acidUrgent = isAcidModeActive() && chipState.acidCountdown > 0 && chipState.acidCountdown <= 2.8;
@@ -10757,7 +11125,8 @@ window.GAME_ASSETS = {
       if (goldenGlints[i].life <= 0) goldenGlints.splice(i, 1);
     }
 
-    const toxPulseDue = chipState.cracks.length > 0 && toxLvl > 0.2 && (nowSec - lastToxCrackBake >= (perfState.lite ? 0.30 : 0.16));
+    // Avoid rebaking 360x360 chipBuf + IOSurface upload 6x/s on mobile during Overdrive (cracks already bake neon veins on hit!)
+    const toxPulseDue = !isTouchMobile && !perfState.lite && chipState.cracks.length > 0 && toxLvl > 0.2 && (nowSec - lastToxCrackBake >= 0.45);
     if (chipBufDirty || toxPulseDue) {
       rebuildChipBuffer(nowSec);
       lastToxCrackBake = nowSec;
@@ -10867,9 +11236,9 @@ window.GAME_ASSETS = {
         const bRX = penRX * 0.94;
         const bRY = penRY * 0.88;
         ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
+        if (!isTouchMobile) ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = bAlpha * 0.85;
-        ctx.drawImage(bSpr, sx - bRX, tableY - bRY, bRX * 2, bRY * 2);
+        drawSprSafe(ctx, bSpr, sx - bRX, tableY - bRY, bRX * 2, bRY * 2);
         ctx.restore();
       }
 
@@ -10906,10 +11275,10 @@ window.GAME_ASSETS = {
       ctx.save();
       const pAlpha = Math.min(0.88, p.life * 1.1);
       if (p.isToxic) {
-        ctx.globalCompositeOperation = 'lighter';
+        if (!isTouchMobile) ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = pAlpha * 0.45;
-        ctx.drawImage(fxSprites.glowGreen, p.x - p.rx * 1.9, p.y - p.ry * 2.4, p.rx * 3.8, p.ry * 4.8);
-        ctx.globalCompositeOperation = 'source-over';
+        drawSprSafe(ctx, fxSprites.glowGreen, p.x - p.rx * 1.9, p.y - p.ry * 2.4, p.rx * 3.8, p.ry * 4.8);
+        if (!isTouchMobile) ctx.globalCompositeOperation = 'source-over';
       }
       ctx.globalAlpha = pAlpha;
       ctx.fillStyle = p.color;
@@ -11001,9 +11370,9 @@ window.GAME_ASSETS = {
         const blink = 0.45 + 0.55 * Math.sin(nowSec * 5.2 + m.phase);
         const a = Math.sin(m.life * Math.PI) * blink;
         ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
+        if (!isTouchMobile) ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = a * 0.65;
-        ctx.drawImage(fxSprites.glowGold, m.x - m.r * 4.5, m.y - m.r * 4.5, m.r * 9.0, m.r * 9.0);
+        drawSprSafe(ctx, fxSprites.glowGold, m.x - m.r * 4.5, m.y - m.r * 4.5, m.r * 9.0, m.r * 9.0);
         ctx.globalAlpha = a;
         ctx.fillStyle = '#fffbe0';
         ctx.beginPath();
@@ -11029,13 +11398,13 @@ window.GAME_ASSETS = {
     }
     ctx.globalAlpha = 1;
 
-    // 5. Buoyant Toxic Vapor Clouds (Pre-baked green glow sprite -> 0 per-frame gradients!)
+    // 5. Buoyant Toxic Vapor Clouds (Pre-baked immutable glow sprite -> 0 per-frame gradients & 0 Metal pass flushes!)
     if (toxClouds.length > 0) {
       ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
+      if (!isTouchMobile) ctx.globalCompositeOperation = 'lighter';
       for (const cl of toxClouds) {
-        ctx.globalAlpha = Math.sin(cl.life * Math.PI) * (cl.isOverdrive ? 0.36 : 0.24);
-        ctx.drawImage(fxSprites.glowGreen, cl.x - cl.r, cl.y - cl.r, cl.r * 2, cl.r * 2);
+        ctx.globalAlpha = Math.sin(cl.life * Math.PI) * (cl.isOverdrive ? 0.34 : 0.24);
+        drawSprSafe(ctx, fxSprites.glowGreen, cl.x - cl.r, cl.y - cl.r, cl.r * 2, cl.r * 2);
       }
       ctx.restore();
     }
@@ -11091,10 +11460,10 @@ window.GAME_ASSETS = {
       const a = Math.sin(gl.life * Math.PI);
       const s = gl.sz * (0.48 + a * 0.56);
       ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
+      if (!isTouchMobile) ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = a * 0.55;
-      ctx.drawImage(fxSprites.glowGold, gl.x - s * 2.2, gl.y - s * 2.2, s * 4.4, s * 4.4);
-      ctx.globalCompositeOperation = 'source-over';
+      drawSprSafe(ctx, fxSprites.glowGold, gl.x - s * 2.2, gl.y - s * 2.2, s * 4.4, s * 4.4);
+      if (!isTouchMobile) ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = a * 0.96;
       ctx.translate(gl.x, gl.y);
       ctx.rotate(gl.rot);
@@ -11162,6 +11531,22 @@ window.GAME_ASSETS = {
       ctx.restore();
     }
 
+    // 9A-2. Compact Mini-Explosion Burst Flash (Pre-baked immutable sprite -> 120 FPS safe!)
+    for (let i = explosionFlashes.length - 1; i >= 0; i--) {
+      const ef = explosionFlashes[i];
+      ef.life -= dt * 3.6;
+      if (ef.life <= 0) { explosionFlashes.splice(i, 1); continue; }
+      const prog = 1 - ef.life;
+      const curR = ef.r + (ef.maxR - ef.r) * (1 - Math.pow(1 - prog, 3));
+      ctx.save();
+      if (!isTouchMobile) ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = ef.life * 0.85;
+      drawSprSafe(ctx, ef.isToxic ? fxSprites.glowGreen : fxSprites.glowGold, ef.x - curR, ef.y - curR, curR * 2, curR * 2);
+      ctx.globalAlpha = ef.life * 0.55;
+      drawSprSafe(ctx, ef.isToxic ? fxSprites.glowGreen : fxSprites.glowWarm, ef.x - curR * 0.55, ef.y - curR * 0.55, curR * 1.1, curR * 1.1);
+      ctx.restore();
+    }
+
     // 9B. FINAL SHATTER SHARDS (Pre-baked pooled canvases -> ZERO per-frame ctx.clip() stencil overhead at 120Hz!)
     const shFriction = Math.pow(0.80, dt * 60);
     const shRotFric = Math.pow(0.75, dt * 60);
@@ -11202,10 +11587,10 @@ window.GAME_ASSETS = {
       ctx.save();
       const stretch = Math.min(3.8, 2.2 + Math.abs(d.vy || 0) * 0.0045);
       if (d.isToxic) {
-        ctx.globalCompositeOperation = 'lighter';
+        if (!isTouchMobile) ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = 0.46;
-        ctx.drawImage(fxSprites.glowGreen, d.x - d.r * 3.0, d.y - d.r * 3.0, d.r * 6.0, d.r * 6.0);
-        ctx.globalCompositeOperation = 'source-over';
+        drawSprSafe(ctx, fxSprites.glowGreen, d.x - d.r * 3.0, d.y - d.r * 3.0, d.r * 6.0, d.r * 6.0);
+        if (!isTouchMobile) ctx.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = 1;
       }
       ctx.fillStyle = d.color;
@@ -11227,10 +11612,10 @@ window.GAME_ASSETS = {
       const sAlpha = Math.max(0, s.life);
       ctx.save();
       if (s.isToxic) {
-        ctx.globalCompositeOperation = 'lighter';
+        if (!isTouchMobile) ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = sAlpha * 0.42;
-        ctx.drawImage(fxSprites.glowGreen, s.x - s.r * 2.8, s.y - s.r * 2.8, s.r * 5.6, s.r * 5.6);
-        ctx.globalCompositeOperation = 'source-over';
+        drawSprSafe(ctx, fxSprites.glowGreen, s.x - s.r * 2.8, s.y - s.r * 2.8, s.r * 5.6, s.r * 5.6);
+        if (!isTouchMobile) ctx.globalCompositeOperation = 'source-over';
       }
       ctx.globalAlpha = sAlpha;
       ctx.fillStyle = s.color;
@@ -11289,10 +11674,10 @@ window.GAME_ASSETS = {
         }
       }
       ctx.save();
-      if (sp.isSparkle && (state.hdrEnabled || isNight)) {
+      if (sp.isSparkle && !isTouchMobile && (state.hdrEnabled || isNight)) {
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = spA * 0.50;
-        ctx.drawImage(fxSprites.glowGold, sp.x - sp.rw * 2.4, sp.y - sp.rw * 2.4, sp.rw * 4.8, sp.rw * 4.8);
+        drawSprSafe(ctx, fxSprites.glowGold, sp.x - sp.rw * 2.4, sp.y - sp.rw * 2.4, sp.rw * 4.8, sp.rw * 4.8);
         ctx.globalCompositeOperation = 'source-over';
       }
       ctx.globalAlpha = spA;
@@ -11360,51 +11745,89 @@ window.GAME_ASSETS = {
       ctx.translate(c.x, c.y);
       ctx.rotate(c.rot);
       ctx.fillStyle = c.color;
-      ctx.strokeStyle = 'rgba(92, 42, 6, 0.55)';
-      ctx.lineWidth = 0.8;
+      ctx.strokeStyle = c.isPiece ? 'rgba(112, 52, 8, 0.72)' : 'rgba(92, 42, 6, 0.55)';
+      ctx.lineWidth = c.isPiece ? 1.1 : 0.8;
       ctx.beginPath();
-      ctx.moveTo(-c.sz, -c.sz * 0.4);
-      ctx.lineTo(c.sz * 0.2, -c.sz * 0.85);
-      ctx.lineTo(c.sz, c.sz * 0.15);
-      ctx.lineTo(c.sz * 0.35, c.sz * 0.8);
-      ctx.lineTo(-c.sz * 0.75, c.sz * 0.55);
+      const shType = c.shape || 0;
+      if (shType === 1) {
+        ctx.moveTo(-c.sz * 1.05, -c.sz * 0.25);
+        ctx.lineTo(c.sz * 0.12, -c.sz * 0.92);
+        ctx.lineTo(c.sz * 0.96, -c.sz * 0.12);
+        ctx.lineTo(c.sz * 0.22, c.sz * 0.88);
+        ctx.lineTo(-c.sz * 0.82, c.sz * 0.42);
+      } else if (shType === 2) {
+        ctx.moveTo(-c.sz * 0.9, -c.sz * 0.62);
+        ctx.lineTo(c.sz * 0.75, -c.sz * 0.45);
+        ctx.lineTo(c.sz * 1.05, c.sz * 0.35);
+        ctx.lineTo(-c.sz * 0.35, c.sz * 0.82);
+      } else {
+        ctx.moveTo(-c.sz, -c.sz * 0.4);
+        ctx.lineTo(c.sz * 0.2, -c.sz * 0.85);
+        ctx.lineTo(c.sz, c.sz * 0.15);
+        ctx.lineTo(c.sz * 0.35, c.sz * 0.8);
+        ctx.lineTo(-c.sz * 0.75, c.sz * 0.55);
+      }
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      if (c.isPiece) {
+        ctx.fillStyle = 'rgba(255, 250, 214, 0.42)';
+        ctx.beginPath();
+        ctx.ellipse(-c.sz * 0.18, -c.sz * 0.18, c.sz * 0.42, c.sz * 0.24, -0.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
-    // 13. Impact Shockwave Ripples + Comic Star Sparks
+    // 13. Translucent Expanding Shockwave Rings from Tap & Explosion Points!
     for (let i = ripples.length - 1; i >= 0; i--) {
       const rp = ripples[i];
-      rp.life -= dt * 3.0;
+      rp.life -= dt * (rp.decay || 2.65);
       if (rp.life <= 0) { ripples.splice(i, 1); continue; }
       const p = 1 - rp.life;
-      const curR = rp.r + (rp.maxR - rp.r) * (1 - Math.pow(1 - p, 2));
+      const easeOut = 1 - Math.pow(1 - p, 3);
+      const curR = rp.r + (rp.maxR - rp.r) * easeOut;
+      const fade = Math.pow(rp.life, 1.15);
+
       ctx.save();
-      ctx.globalAlpha = rp.life * 0.9;
+      // Soft translucent outer shockwave halo ring
+      ctx.globalAlpha = fade * 0.26;
       ctx.beginPath();
       ctx.arc(rp.x, rp.y, curR, 0, Math.PI * 2);
-      ctx.strokeStyle = rp.isToxic ? '#7cff88' : (rp.isCrit ? '#ffe46b' : '#ffffff');
-      ctx.lineWidth = rp.isCrit ? 3.5 : 2.5;
+      ctx.strokeStyle = rp.isToxic ? '#7cff88' : (rp.isCrit ? '#ffd95e' : '#ffffff');
+      ctx.lineWidth = (rp.isCrit ? 10 : 7) * (0.45 + rp.life * 0.55);
       ctx.stroke();
 
+      // Subtle translucent glass shockwave interior wash
+      ctx.globalAlpha = fade * 0.12;
       ctx.beginPath();
-      ctx.arc(rp.x, rp.y, curR * 0.82, 0, Math.PI * 2);
-      ctx.fillStyle = rp.isToxic ? 'rgba(96, 255, 110, 0.18)' : (rp.isCrit ? 'rgba(255, 224, 96, 0.22)' : 'rgba(255, 255, 255, 0.16)');
+      ctx.arc(rp.x, rp.y, curR * 0.94, 0, Math.PI * 2);
+      ctx.fillStyle = rp.isToxic ? '#60ff72' : (rp.isCrit ? '#ffe682' : '#fff8ec');
       ctx.fill();
 
-      ctx.fillStyle = rp.isToxic ? '#c4ffc8' : (rp.isCrit ? '#fff29c' : '#fff8e2');
-      for (let r = 0; r < rp.rays; r++) {
-        const a = rp.rot + (r / rp.rays) * Math.PI * 2;
-        const inner = curR + 4;
-        const outer = curR + 13 + p * 9;
-        ctx.beginPath();
-        ctx.moveTo(rp.x + Math.cos(a) * outer, rp.y + Math.sin(a) * outer);
-        ctx.lineTo(rp.x + Math.cos(a - 0.14) * inner, rp.y + Math.sin(a - 0.14) * inner);
-        ctx.lineTo(rp.x + Math.cos(a + 0.14) * inner, rp.y + Math.sin(a + 0.14) * inner);
-        ctx.closePath();
-        ctx.fill();
+      // Crisp specular refracting inner wave ring
+      ctx.globalAlpha = fade * 0.78;
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, curR, 0, Math.PI * 2);
+      ctx.strokeStyle = rp.isToxic ? '#d6ffd8' : (rp.isCrit ? '#fff4b4' : 'rgba(255, 252, 244, 0.94)');
+      ctx.lineWidth = (rp.isCrit ? 2.8 : 2.0) * (0.55 + rp.life * 0.45);
+      ctx.stroke();
+
+      // Delicate comic energy rays on crits & full chip shatter
+      if (rp.rays > 0) {
+        ctx.globalAlpha = fade * 0.72;
+        ctx.fillStyle = rp.isToxic ? '#c4ffc8' : (rp.isCrit ? '#fff29c' : '#fff8e2');
+        for (let r = 0; r < rp.rays; r++) {
+          const a = rp.rot + (r / rp.rays) * Math.PI * 2;
+          const inner = curR + 3;
+          const outer = curR + 11 + p * 8;
+          ctx.beginPath();
+          ctx.moveTo(rp.x + Math.cos(a) * outer, rp.y + Math.sin(a) * outer);
+          ctx.lineTo(rp.x + Math.cos(a - 0.12) * inner, rp.y + Math.sin(a - 0.12) * inner);
+          ctx.lineTo(rp.x + Math.cos(a + 0.12) * inner, rp.y + Math.sin(a + 0.12) * inner);
+          ctx.closePath();
+          ctx.fill();
+        }
       }
       ctx.restore();
     }
@@ -12055,9 +12478,70 @@ window.GAME_ASSETS = {
     payModal.classList.add('open');
   }
 
+  function getCoinPackAmount(pack) {
+    const estPerSec = Math.max(250, getClickValue(false) * 4.5 + getPassiveDps());
+    const scaled = Math.round((estPerSec * (pack.equivSeconds || 90)) / 1000) * 1000;
+    return Math.max(pack.minCoins || 25000, scaled);
+  }
+
+  function buyCoinPack(pack) {
+    Sound.ensureCtx();
+    if (state.diamonds < pack.diamondCost) {
+      showToast(`Нужно ${pack.diamondCost} 💎 для «${pack.name}»`, 'red');
+      Haptics.trigger('ui');
+      return;
+    }
+    const payout = getCoinPackAmount(pack);
+    state.diamonds -= pack.diamondCost;
+    state.coins += payout;
+    state.totalCoinsEarned += payout;
+    displayedCoins = state.coins;
+    Sound.playUnlock();
+    Haptics.trigger('crit');
+    showToast(`${pack.icon} Куплено +${formatCompact(payout)} $ за ${pack.diamondCost} 💎!`, 'green');
+    saveState();
+    renderStore();
+    syncHudAndStatuses();
+  }
+
   function renderStore() {
     if (!storeBody) return;
     storeBody.innerHTML = '';
+
+    if (storeCategory === 'coins') {
+      const banner = document.createElement('div');
+      banner.className = 'pack-banner';
+      banner.innerHTML = `<span style="font-size:20px">🪙</span><span><b>Обмен кристаллов на валюту:</b> моментально обменяй 💎 на монеты $ — объём растёт вместе с твоим доходом!</span>`;
+      storeBody.appendChild(banner);
+
+      COIN_EXCHANGE_PACKS.forEach(pack => {
+        const payout = getCoinPackAmount(pack);
+        const canBuy = state.diamonds >= pack.diamondCost;
+        const card = document.createElement('div');
+        card.className = 'pack-card' + (pack.featured ? ' featured' : '');
+        const approxMin = Math.max(1, Math.round((pack.equivSeconds || 90) / 60));
+
+        card.innerHTML = `
+          ${pack.badge ? `<div class="pack-badge">${pack.badge}</div>` : ''}
+          <div class="item-icon-box" style="background:rgba(72,44,12,0.58);border-color:rgba(255,216,102,0.46)">${pack.icon}</div>
+          <div class="item-info">
+            <div class="item-title-row">
+              <span class="item-name">${pack.name}</span>
+            </div>
+            <div class="item-desc">${pack.desc}</div>
+            <div class="item-tags">
+              <span class="tag gold">+${formatCompact(payout)}${COIN_HTML}</span>
+              <span class="tag">~${approxMin} мин дохода</span>
+            </div>
+          </div>
+          <button class="coin-buy-btn" type="button" data-coin-pack-id="${pack.id}" ${canBuy ? '' : 'disabled'}>${pack.diamondCost} 💎</button>
+        `;
+
+        card.querySelector('[data-coin-pack-id]').addEventListener('click', () => buyCoinPack(pack));
+        storeBody.appendChild(card);
+      });
+      return;
+    }
 
     if (storeCategory === 'diamonds') {
       const banner = document.createElement('div');
@@ -12145,6 +12629,11 @@ window.GAME_ASSETS = {
 
   function refreshStoreButtons() {
     if (!storeBody) return;
+    storeBody.querySelectorAll('[data-coin-pack-id]').forEach(btn => {
+      const pack = COIN_EXCHANGE_PACKS.find(p => p.id === btn.dataset.coinPackId);
+      if (!pack) return;
+      btn.disabled = state.diamonds < pack.diamondCost;
+    });
     storeBody.querySelectorAll('[data-loc-id]').forEach(btn => {
       const id = btn.dataset.locId;
       const loc = LOCATIONS.find(l => l.id === id);
@@ -12322,7 +12811,7 @@ window.GAME_ASSETS = {
         </div>
       </div>
 
-      <div class="section-label">Звук</div>
+      <div class="section-label">Звук и тактильный отклик</div>
       <div class="setting-card">
         <div class="setting-row">
           <div class="setting-left">
@@ -12333,6 +12822,22 @@ window.GAME_ASSETS = {
             </div>
           </div>
           <button class="lg-switch ${state.soundEnabled ? 'on' : ''}" id="settings-sound-toggle" type="button" role="switch" aria-checked="${state.soundEnabled}" aria-label="Звуковые эффекты"></button>
+        </div>
+      </div>
+
+      <div class="setting-card">
+        <div class="setting-row">
+          <div class="setting-left">
+            <div class="item-icon-box">📳</div>
+            <div style="min-width:0">
+              <div class="setting-title">
+                <span>Тактильный отклик</span>
+                <span class="hdr-pill-badge ${state.hapticsEnabled !== false ? 'on' : ''}" id="haptics-mode-pill">${state.hapticsEnabled !== false ? 'ВКЛ' : 'ВЫКЛ'}</span>
+              </div>
+              <div class="setting-desc">Виброотклик (Taptic Engine / Haptics) при каждом тапе, крите и взрыве чипсы.</div>
+            </div>
+          </div>
+          <button class="lg-switch ${state.hapticsEnabled !== false ? 'on' : ''}" id="settings-haptics-toggle" type="button" role="switch" aria-checked="${state.hapticsEnabled !== false}" aria-label="Тактильный отклик"></button>
         </div>
       </div>
 
@@ -12349,7 +12854,7 @@ window.GAME_ASSETS = {
       </div>
 
       <div class="settings-footer-card" id="settings-footer-info">
-        <div class="settings-footer-ver">ХРУСТИМ! • Версия 0.6 beta</div>
+        <div class="settings-footer-ver">ХРУСТИМ! • Версия 0.6.1 beta</div>
         <div class="settings-footer-p3">✨ HDR включён по умолчанию • Display-P3</div>
         <div class="settings-footer-meta">
           ${p3HwLabel}<br>
@@ -12406,6 +12911,16 @@ window.GAME_ASSETS = {
       if (state.soundEnabled) Sound.playCoin();
       saveState();
       renderSettings();
+    });
+
+    document.getElementById('settings-haptics-toggle').addEventListener('click', () => {
+      state.hapticsEnabled = state.hapticsEnabled === false ? true : false;
+      if (state.hapticsEnabled) Haptics.trigger('ui');
+      Sound.ensureCtx();
+      if (state.soundEnabled) Sound.playCoin();
+      saveState();
+      renderSettings();
+      showToast(state.hapticsEnabled ? '📳 Тактильный отклик включён!' : 'Тактильный отклик выключен', state.hapticsEnabled ? 'green' : '');
     });
 
     document.getElementById('settings-reset-btn').addEventListener('click', () => {
@@ -13235,7 +13750,7 @@ window.GAME_ASSETS = {
         spInfoIcon.textContent = 'ℹ️';
         spInfoTitle.textContent = 'О игре «ХРУСТИМ!»';
         spInfoBody.innerHTML = `
-          <div>Версия <b>0.6 beta</b> — картофельный кликер с физикой соусов, трещин, редких чипсов, 4 локациями, ночным режимом и HDR.</div>
+          <div>Версия <b>0.6.1 beta</b> — картофельный кликер с физикой соусов, трещин, мини-взрывами чипсов, ударными волнами, активным енотом, 4 локациями и HDR Display-P3.</div>
           <div style="margin-top:6px;opacity:0.85">Автосохранение работает локально на вашем устройстве.</div>
         `;
       }
@@ -13480,6 +13995,19 @@ window.GAME_ASSETS = {
           sceneEvent.raccoon.bellyTimer = 8.0;
           sceneEvent.raccoon.bellyBlend = 1.0;
           triggerRaccoonBellyRoll(stageW * sceneEvent.raccoon.nx, stageH - 36);
+        } else if (evLoc === 'summer' && urlParams.get('demoRaccoonStrike') === '1') {
+          const rc = sceneEvent.raccoon;
+          rc.progress = 1.0;
+          rc.nx = 0.24;
+          rc.yOff = 14;
+          rc.facing = 1;
+          rc.bellyTimer = 0;
+          rc.bellyBlend = 0;
+          rc.strikeAnim = 0.50;
+          rc.strikeFreeze = true;
+          rc.strikeDidHit = false;
+          triggerRaccoonChipStrike(rc);
+          rc.pawArcLife = 0.94;
         }
       }, 90);
     }
@@ -13500,9 +14028,24 @@ window.GAME_ASSETS = {
     splashEl.style.display = 'flex';
     syncSplashAppearance();
   }
-  if (urlParams.get('storeTab') === 'diamonds') {
-    storeCategory = 'diamonds';
-    document.querySelectorAll('#store-subtabs .sub-tab').forEach(b => b.classList.toggle('active', b.dataset.storeCat === 'diamonds'));
+  const initStoreTab = urlParams.get('storeTab');
+  if (initStoreTab === 'diamonds' || initStoreTab === 'coins' || initStoreTab === 'locations') {
+    storeCategory = initStoreTab;
+    document.querySelectorAll('#store-subtabs .sub-tab').forEach(b => b.classList.toggle('active', b.dataset.storeCat === initStoreTab));
+  }
+  if (urlParams.get('demoShatter') === '1') {
+    setTimeout(() => {
+      refreshLiveChipGrid();
+      rebuildChipBuffer(1.0);
+      triggerChipShatter(chipCX, chipCY);
+      // Freeze shatter briefly & advance physical pieces so the mini-explosion, 360° crumbs & shockwave rings shine cleanly!
+      chipState.respawnAt = Date.now() + 9000;
+      chipState.respawnGen = (chipState.respawnGen || 0) + 1;
+      for (const sh of shatterShards) { sh.x += sh.vx * 0.14; sh.y += sh.vy * 0.14 + 9; sh.rot += sh.vrot * 0.14; }
+      for (const c of crumbs) { c.x += c.vx * 0.14; c.y += c.vy * 0.14 + 8; }
+      for (const rp of ripples) { rp.life = 0.72; }
+      for (const ef of explosionFlashes) { ef.life = 0.62; }
+    }, 160);
   }
   if (urlParams.get('demoSpiceBurst') === '1') {
     setTimeout(() => {
