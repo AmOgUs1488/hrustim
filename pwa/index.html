@@ -6043,18 +6043,38 @@ window.GAME_ASSETS = {
 
       @fragment
       fn fs_chip(in: ChipVsOut) -> @location(0) vec4<f32> {
-        let tex = textureSample(chipTex, chipSamp, in.uv);
-        if (tex.a < 0.05) { discard; }
-        let rgb = tex.rgb / max(tex.a, 0.001);
+        // Explicit LOD 0 textureSampleLevel BEFORE any discard -> 100% uniform control flow in Safari Metal & Dawn WGSL!
+        let tex = textureSampleLevel(chipTex, chipSamp, in.uv, 0.0);
+        // Erode outer silhouette inward by ~6-10px so ZERO anti-aliased edge or 1-frame phase shift can EVER create a ghost outline!
+        let r1 = 0.024;
+        let r2 = 0.042;
+        let m1 = min(
+          min(textureSampleLevel(chipTex, chipSamp, in.uv + vec2<f32>( r1, 0.0), 0.0).a,
+              textureSampleLevel(chipTex, chipSamp, in.uv + vec2<f32>(-r1, 0.0), 0.0).a),
+          min(textureSampleLevel(chipTex, chipSamp, in.uv + vec2<f32>(0.0,  r1), 0.0).a,
+              textureSampleLevel(chipTex, chipSamp, in.uv + vec2<f32>(0.0, -r1), 0.0).a)
+        );
+        let m2 = min(
+          min(textureSampleLevel(chipTex, chipSamp, in.uv + vec2<f32>( r2,  r2) * 0.7071, 0.0).a,
+              textureSampleLevel(chipTex, chipSamp, in.uv + vec2<f32>(-r2,  r2) * 0.7071, 0.0).a),
+          min(textureSampleLevel(chipTex, chipSamp, in.uv + vec2<f32>( r2, -r2) * 0.7071, 0.0).a,
+              textureSampleLevel(chipTex, chipSamp, in.uv + vec2<f32>(-r2, -r2) * 0.7071, 0.0).a)
+        );
+        let innerCore = smoothstep(0.92, 0.995, min(tex.a, m1));
+        let softFeather = smoothstep(0.55, 0.99, m2);
+        let interiorMask = innerCore * (0.20 + 0.80 * softFeather);
+        if (interiorMask < 0.005) { discard; }
+        // Texture is uploaded straight/unpremultiplied (premultipliedAlpha: false) -> NEVER divide by tex.a!
+        let rgb = tex.rgb;
         let lum = dot(rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
-        // Soft-knee bright-pass: ONLY brightest toasted peaks, ridges & glossy speculars lift > 1.0!
-        let hi = smoothstep(0.50, 0.94, lum);
-        let spec = pow(max(0.0, hi), 1.35);
-        let dirWrap = smoothstep(-0.40, 0.85, 0.44 - in.local.y * 0.54 - in.local.x * 0.34);
-        let weight = spec * (0.42 + 0.58 * dirWrap) + cu.tint.w * (0.34 * hi);
-        let a = clamp(tex.a * weight * cu.sizeRot.z, 0.0, 0.82);
+        // Soft-knee interior bright-pass: ONLY brightest toasted interior crests & glossy highlights lift > 1.0 EDR!
+        let hi = smoothstep(0.62, 0.95, lum);
+        let spec = pow(max(0.0, hi), 1.45);
+        let dirWrap = smoothstep(-0.35, 0.85, 0.44 - in.local.y * 0.48 - in.local.x * 0.30);
+        let weight = interiorMask * (spec * (0.45 + 0.55 * dirWrap) + cu.tint.w * (0.30 * hi));
+        let a = clamp(weight * cu.sizeRot.z, 0.0, 0.68);
         if (a < 0.002) { discard; }
-        // Strict premultiplied alpha without clamping to 1.0 -> subtle realistic >1.0 EDR sparkle on the chip!
+        // Strict premultiplied alpha without clamping RGB to 1.0 -> clean interior >1.0 EDR radiance!
         let hdrRgb = (rgb * cu.tint.rgb * cu.sizeRot.w) * a;
         return vec4<f32>(hdrRgb, a);
       }
@@ -6362,7 +6382,7 @@ window.GAME_ASSETS = {
         }
         gpuDevice.queue.copyExternalImageToTexture(
           { source: srcCanvas },
-          { texture: chipGpuTex },
+          { texture: chipGpuTex, premultipliedAlpha: false },
           [chipTexW, chipTexH]
         );
         chipTexDirty = false;
@@ -6894,14 +6914,26 @@ window.GAME_ASSETS = {
       }
     }
 
+    // Synchronously align WebGPU overlay dimensions with #fx-canvas on resize/theme switches
+    function syncSize(w, h) {
+      if (!w || !h || w < 2 || h < 2) return;
+      cssW = w;
+      cssH = h;
+      if (overlayCanvas) applyCanvasSize(overlayCanvas, cssW, cssH);
+      if (rafId === null) {
+        if (enabled) refreshSceneLighting();
+        else if (needsClear) clearFrame();
+      }
+    }
+
     // Syncs the conformal Chip HDR quad smoothly with chip bobbing inside existing renderFrame() (ZERO second rAF loop!)
     function syncIdleChipPose(cx, cy, drawSize, rot) {
       if (!enabled || rafId !== null || document.hidden || cssW < 2 || cssH < 2) return;
       if (!chipTexDirty &&
-          Math.abs(cx - lastIdlePoseX) < 0.75 &&
-          Math.abs(cy - lastIdlePoseY) < 0.75 &&
-          Math.abs(drawSize - lastIdlePoseSz) < 1.0 &&
-          Math.abs(rot - lastIdlePoseRot) < 0.008) return;
+          Math.abs(cx - lastIdlePoseX) < 0.15 &&
+          Math.abs(cy - lastIdlePoseY) < 0.15 &&
+          Math.abs(drawSize - lastIdlePoseSz) < 0.25 &&
+          Math.abs(rot - lastIdlePoseRot) < 0.003) return;
       lastIdlePoseX = cx;
       lastIdlePoseY = cy;
       lastIdlePoseSz = drawSize;
@@ -6964,13 +6996,18 @@ window.GAME_ASSETS = {
       ctx2d.save();
       ctx2d.globalCompositeOperation = 'lighter';
       if (sc && !sc.shattering && sc.chipCanvas && sc.chipDrawSize > 24) {
-        // Gentle SDR-fallback conformal chip highlight sheen
-        ctx2d.save();
-        ctx2d.translate(sc.chipX, sc.chipY);
-        ctx2d.rotate(sc.chipRot || 0);
-        ctx2d.globalAlpha = sc.isGolden ? 0.24 : 0.11;
-        ctx2d.drawImage(sc.chipCanvas, -sc.chipDrawSize * 0.5, -sc.chipDrawSize * 0.5, sc.chipDrawSize, sc.chipDrawSize);
-        ctx2d.restore();
+        // Soft interior-only specular sheen in SDR fallback (strictly inside chip core -> zero edge double-outline!)
+        const rIn = sc.chipDrawSize * 0.30;
+        const gChip = ctx2d.createRadialGradient(
+          sc.chipX - rIn * 0.18, sc.chipY - rIn * 0.18, 0,
+          sc.chipX, sc.chipY, rIn
+        );
+        gChip.addColorStop(0, sc.isGolden ? 'rgba(255, 240, 175, 0.22)' : 'rgba(255, 246, 214, 0.11)');
+        gChip.addColorStop(1, 'rgba(255, 240, 190, 0)');
+        ctx2d.fillStyle = gChip;
+        ctx2d.beginPath();
+        ctx2d.arc(sc.chipX, sc.chipY, rIn, 0, Math.PI * 2);
+        ctx2d.fill();
       }
       for (let i = 0; i < count; i++) {
         const o = i * FLOATS_PER_INST;
@@ -7071,8 +7108,10 @@ window.GAME_ASSETS = {
       if (!gpuDevice || !gpuOverlayCtx || !overlayPipeline) return;
       if (cssW < 2 || cssH < 2 || overlayCanvas.width < 2 || overlayCanvas.height < 2) return;
       try {
-        uniformData[0] = cssW;
-        uniformData[1] = cssH;
+        const vpW = (sc && sc.stageW > 2) ? sc.stageW : cssW;
+        const vpH = (sc && sc.stageH > 2) ? sc.stageH : cssH;
+        uniformData[0] = vpW;
+        uniformData[1] = vpH;
         gpuDevice.queue.writeBuffer(uniformBuf, 0, uniformData);
         if (count > 0) {
           gpuDevice.queue.writeBuffer(instanceBuf, 0, instanceData.subarray(0, count * FLOATS_PER_INST));
@@ -7084,14 +7123,14 @@ window.GAME_ASSETS = {
             const loc = sc.loc || 'classic';
             const isGold = !!sc.isGolden;
             const od = !!sc.overdrive;
-            chipUniformData[0] = cssW;
-            chipUniformData[1] = cssH;
+            chipUniformData[0] = vpW;
+            chipUniformData[1] = vpH;
             chipUniformData[2] = sc.chipX;
             chipUniformData[3] = sc.chipY;
             chipUniformData[4] = sc.chipDrawSize;
             chipUniformData[5] = sc.chipRot || 0;
-            chipUniformData[6] = isGold ? 0.72 : (sc.isNight ? 0.46 : 0.54);
-            chipUniformData[7] = isGold ? 2.85 : (sc.isNight ? 1.92 : 2.10);
+            chipUniformData[6] = isGold ? 0.66 : (sc.isNight ? 0.42 : 0.48);
+            chipUniformData[7] = isGold ? 2.55 : (sc.isNight ? 1.80 : 1.96);
             if (od) {
               chipUniformData[8] = 0.74; chipUniformData[9] = 1.22; chipUniformData[10] = 0.80;
             } else if (loc === 'winter') {
@@ -7424,6 +7463,7 @@ window.GAME_ASSETS = {
       spawnFireworkRocket,
       spawnLabPulse,
       markChipTextureDirty,
+      syncSize,
       syncIdleChipPose,
       refreshSceneLighting,
       syncAmbientState,
@@ -9428,6 +9468,36 @@ window.GAME_ASSETS = {
     glowWhite:   makeRadialSprite(64, [[0, 'rgba(255, 255, 255, 0.90)'], [0.38, 'rgba(232, 244, 255, 0.32)'], [0.75, 'rgba(200, 224, 255, 0.06)'], [1, 'rgba(200, 224, 255, 0)']]),
     smokeAsh:    makeRadialSprite(64, [[0, 'rgba(182, 170, 160, 0.62)'], [0.55, 'rgba(112, 98, 90, 0.28)'], [1, 'rgba(64, 52, 46, 0)']]),
     steamPuff:   makeRadialSprite(64, [[0, 'rgba(255, 252, 246, 0.66)'], [0.46, 'rgba(236, 244, 255, 0.30)'], [0.80, 'rgba(220, 234, 248, 0.09)'], [1, 'rgba(215, 232, 250, 0)']]),
+    labBubble:   (() => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 32;
+      const g = c.getContext('2d');
+      // Submerged refractive emerald liquid sphere (soft translucent rim + caustic glow + pinhole specular)
+      const body = g.createRadialGradient(16, 16, 2, 16, 16, 14.5);
+      body.addColorStop(0.00, 'rgba(130, 255, 162, 0.06)');
+      body.addColorStop(0.62, 'rgba(92, 248, 134, 0.16)');
+      body.addColorStop(0.84, 'rgba(182, 255, 202, 0.52)');
+      body.addColorStop(0.95, 'rgba(224, 255, 234, 0.36)');
+      body.addColorStop(1.00, 'rgba(140, 255, 170, 0)');
+      g.fillStyle = body;
+      g.beginPath(); g.arc(16, 16, 14.5, 0, Math.PI * 2); g.fill();
+      // Subtle lower-right transmitted caustic crescent
+      const caust = g.createRadialGradient(20.5, 21.0, 0.5, 20.5, 21.0, 6.2);
+      caust.addColorStop(0, 'rgba(185, 255, 204, 0.44)');
+      caust.addColorStop(1, 'rgba(120, 255, 155, 0)');
+      g.fillStyle = caust;
+      g.beginPath(); g.arc(20.5, 21.0, 6.2, 0, Math.PI * 2); g.fill();
+      // Tiny crisp upper-left glass specular pinpoint
+      const spec = g.createRadialGradient(11.2, 10.8, 0.2, 11.2, 10.8, 3.6);
+      spec.addColorStop(0, 'rgba(248, 255, 250, 0.92)');
+      spec.addColorStop(0.45, 'rgba(216, 255, 228, 0.42)');
+      spec.addColorStop(1, 'rgba(200, 255, 215, 0)');
+      g.fillStyle = spec;
+      g.beginPath(); g.arc(11.2, 10.8, 3.6, 0, Math.PI * 2); g.fill();
+      const img = new Image();
+      img.src = c.toDataURL('image/png');
+      return img;
+    })(),
     dustOrange:  makeRadialSprite(64, [[0, 'rgba(255, 134, 24, 0.56)'], [0.55, 'rgba(255, 106, 12, 0.22)'], [1, 'rgba(255, 90, 0, 0)']]),
     dustGold:    makeRadialSprite(64, [[0, 'rgba(255, 214, 96, 0.48)'], [0.55, 'rgba(255, 184, 58, 0.18)'], [1, 'rgba(255, 160, 40, 0)']]),
     dustCream:   makeRadialSprite(64, [[0, 'rgba(255, 240, 186, 0.42)'], [0.55, 'rgba(246, 218, 136, 0.14)'], [1, 'rgba(246, 210, 120, 0)']]),
@@ -10550,6 +10620,42 @@ window.GAME_ASSETS = {
     };
   }
 
+  function stageXToBgNorm(x) {
+    if (bgMapCache.w !== stageW || bgMapCache.h !== stageH) updateBgMapCache();
+    return (x + bgMapCache.stageDx - bgMapCache.offX) / Math.max(1, bgMapCache.drawW);
+  }
+
+  // Exact vertical plank seams measured from bg_wood.jpg (720x1280) so scratches NEVER cross dark plank gaps!
+  const WOOD_PLANK_SEAMS = [0.000, 0.145, 0.287, 0.432, 0.576, 0.720, 0.865, 1.000];
+
+  // Exact inner-glass silhouette measured from bg_summer.jpg (720x1280), strictly excluding glass wall & handle!
+  const SUMMER_PITCHER_INNER_POLY = [
+    [0.909, 0.597], [0.908, 0.614], [0.901, 0.634], [0.901, 0.654], [0.910, 0.670],
+    [0.960, 0.670], [0.968, 0.654], [0.967, 0.634], [0.961, 0.614], [0.960, 0.597]
+  ];
+
+  // Pre-seeded fine deterministic micro-foam bubbles so lemonade froth looks organic without flickering!
+  const PITCHER_MICRO_FOAM = (() => {
+    const arr = [];
+    for (let i = 0; i < 44; i++) {
+      const t = (i + 0.5) / 44;
+      const s1 = Math.sin(i * 12.9898) * 43758.5453;
+      const r1 = s1 - Math.floor(s1);
+      const s2 = Math.sin(i * 78.233 + 1.7) * 24634.6345;
+      const r2 = s2 - Math.floor(s2);
+      const s3 = Math.sin(i * 39.425 + 4.2) * 19384.2345;
+      const r3 = s3 - Math.floor(s3);
+      arr.push({
+        u: 0.04 + t * 0.92 + (r1 - 0.5) * 0.04,
+        v: r2,
+        rad: 0.65 + r3 * r3 * 1.45,
+        phase: r1 * Math.PI * 2,
+        bright: r2 > 0.58
+      });
+    }
+    return arr;
+  })();
+
   const sceneProps = {
     thermos: { open: false, openAnim: 0, twistPhase: 0, steamAcc: 0, steams: [] },
     woodScratches: [],
@@ -10559,8 +10665,8 @@ window.GAME_ASSETS = {
       foamBubbles: [],
       bees: [
         { x: 0, y: 0, vx: 0, vy: 0, phase: 0.2, orbitR: 13, orbitY: -8, fleeTimer: 0, init: false },
-        { x: 0, y: 0, vx: 0, vy: 0, phase: 2.4, orbitR: 19, orbitY: -18, fleeTimer: 0, init: false },
-        { x: 0, y: 0, vx: 0, vy: 0, phase: 4.5, orbitR: 11, orbitY: 4, fleeTimer: 0, init: false }
+        { x: 0, y: 0, vx: 0, vy: 0, phase: 2.4, orbitR: 19, orbitY: -17, fleeTimer: 0, init: false },
+        { x: 0, y: 0, vx: 0, vy: 0, phase: 4.5, orbitR: 11, orbitY: 3, fleeTimer: 0, init: false }
       ]
     },
     factoryFlask: { fizz: 0, spawnAcc: 0, bubbles: [], ripples: [] }
@@ -10587,26 +10693,31 @@ window.GAME_ASSETS = {
   }
 
   function getWinterThermosGeom() {
-    const pTL = bgNormToStage(0.810, 0.608);
-    const pBR = bgNormToStage(0.927, 0.667);
-    const pBot = bgNormToStage(0.929, 0.822);
+    const pTL = bgNormToStage(0.808, 0.608);
+    const pEdgeR = bgNormToStage(0.927, 0.660);
+    const pMidSeam = bgNormToStage(0.8675, 0.668);
+    const pBot = bgNormToStage(0.927, 0.822);
     return {
-      capX: (pTL.x + pBR.x) * 0.5,
+      capL: pTL.x,
+      capR: pEdgeR.x,
+      capX: (pTL.x + pEdgeR.x) * 0.5,
       capTopY: pTL.y,
-      seamY: pBR.y,
-      capW: Math.max(28, pBR.x - pTL.x),
-      capH: Math.max(24, pBR.y - pTL.y),
+      seamEdgeY: pEdgeR.y,
+      seamY: pMidSeam.y,
+      seamSag: Math.max(2, pMidSeam.y - pEdgeR.y),
+      capW: Math.max(28, pEdgeR.x - pTL.x),
+      capH: Math.max(24, pMidSeam.y - pTL.y),
       hitL: Math.min(pTL.x - 16, stageW - 72),
-      hitR: Math.max(pBR.x + 18, stageW),
-      hitT: pTL.y - 26,
+      hitR: Math.max(pEdgeR.x + 18, stageW),
+      hitT: pTL.y - 24,
       hitB: Math.min(stageH, pBot.y + 12)
     };
   }
 
   function getSummerPitcherGeom() {
-    const pL = bgNormToStage(0.896, 0.592);
-    const pR = bgNormToStage(0.978, 0.674);
-    const pMen = bgNormToStage(0.937, 0.614);
+    const pL = bgNormToStage(0.908, 0.597);
+    const pR = bgNormToStage(0.961, 0.670);
+    const pMen = bgNormToStage(0.935, 0.617);
     return {
       leftX: pL.x,
       rightX: pR.x,
@@ -10614,19 +10725,19 @@ window.GAME_ASSETS = {
       rimY: pL.y,
       meniscusY: pMen.y,
       botY: pR.y,
-      w: Math.max(24, pR.x - pL.x),
+      w: Math.max(18, pR.x - pL.x),
       hitL: Math.min(pL.x - 18, stageW - 68),
-      hitR: Math.max(pR.x + 16, stageW),
-      hitT: pL.y - 28,
-      hitB: pR.y + 26
+      hitR: Math.max(pR.x + 22, stageW),
+      hitT: pL.y - 26,
+      hitB: pR.y + 24
     };
   }
 
   function getFactoryFlaskGeom() {
-    const jTL = bgNormToStage(0.858, 0.264);
-    const jBR = bgNormToStage(0.996, 0.362);
-    const bTL = bgNormToStage(0.878, 0.578);
-    const bBR = bgNormToStage(0.946, 0.614);
+    const jTL = bgNormToStage(0.859, 0.278);
+    const jBR = bgNormToStage(0.998, 0.361);
+    const bTL = bgNormToStage(0.880, 0.584);
+    const bBR = bgNormToStage(0.934, 0.607);
     return {
       jarL: jTL.x, jarR: jBR.x, jarT: jTL.y, jarB: jBR.y,
       beakerL: bTL.x, beakerR: bBR.x, beakerT: bTL.y, beakerB: bBR.y,
@@ -10639,36 +10750,68 @@ window.GAME_ASSETS = {
 
   function spawnThermosSteamPuff(g, burst = false) {
     const th = sceneProps.thermos;
-    if (th.steams.length >= 18) return;
-    const visX = Math.min(g.capX, stageW - 14);
+    if (th.steams.length >= 20) return;
+    // Emit delicate translucent steam curls right from the slightly unscrewed horizontal seam!
+    const side = (Math.random() < 0.5 ? -1 : 1) * (0.18 + Math.random() * 0.32);
+    const emitX = Math.min(g.capX + side * g.capW, stageW - 8);
+    const emitY = g.seamEdgeY + g.seamSag * (1 - Math.abs(side) * 1.4) - g.capH * (0.04 + th.openAnim * 0.12);
     th.steams.push({
-      x: visX + (Math.random() - 0.5) * g.capW * 0.48,
-      y: g.seamY - g.capH * (0.08 + th.openAnim * 0.24),
-      vx: (Math.random() - 0.5) * (burst ? 26 : 13),
-      vy: -(28 + Math.random() * (burst ? 34 : 24)),
-      r: (burst ? 14 : 12) + Math.random() * 10,
-      grow: 18 + Math.random() * 16,
+      x: emitX,
+      y: emitY,
+      vx: side * (burst ? 24 : 14) + (Math.random() - 0.5) * 8,
+      vy: -(20 + Math.random() * (burst ? 26 : 18)),
+      r: (burst ? 9 : 7.5) + Math.random() * 6.5,
+      grow: 15 + Math.random() * 14,
       phase: Math.random() * Math.PI * 2,
       age: 0,
-      maxAge: 1.45 + Math.random() * 0.90
+      maxAge: 1.55 + Math.random() * 0.95
     });
   }
 
-  function spawnFactoryBubble(xMin, xMax, yBot, yTop, big) {
+  function spawnFactoryBubble(vessel, g) {
     const fl = sceneProps.factoryFlask;
-    if (fl.bubbles.length >= 44) return;
-    const vxMin = Math.max(0, Math.min(xMin, stageW - 22));
-    const vxMax = Math.max(vxMin + 8, Math.min(xMax, stageW - 3));
+    if (fl.bubbles.length >= 46) return;
+    const isJar = vessel === 'jar';
+    const xL = isJar ? (g.jarL + 4) : (g.beakerL + 2.5);
+    const xR = isJar ? Math.min(g.jarR - 4, stageW - 3) : Math.min(g.beakerR - 2.5, stageW - 2);
+    if (xR <= xL + 2) return;
+    const yBot = isJar ? (g.jarB - 2) : (g.beakerB - 1.5);
+    const yTop = isJar ? (g.jarT + 1.5) : (g.beakerT + 1);
+    const depth = 0.42 + Math.random() * 0.58;
+    // Mostly fine natural micro-bubbles matching the photo bioreactor, with occasional medium bubbles
+    const szRoll = Math.random();
+    const r = isJar
+      ? (szRoll < 0.72 ? (1.1 + Math.random() * 1.5) : (2.4 + Math.random() * 1.6)) * (0.72 + 0.28 * depth)
+      : (0.85 + Math.random() * 1.15) * (0.75 + 0.25 * depth);
     fl.bubbles.push({
-      x: vxMin + Math.random() * (vxMax - vxMin),
-      y: yBot - Math.random() * 6,
+      vessel,
+      x: xL + Math.random() * (xR - xL),
+      xMin: xL,
+      xMax: xR,
+      y: yBot - Math.random() * (isJar ? 6 : 3),
       yTop,
-      vx: (Math.random() - 0.5) * 8,
-      vy: -(big ? (36 + Math.random() * 44) : (22 + Math.random() * 26)),
-      r: big ? (2.1 + Math.random() * 3.8) : (1.3 + Math.random() * 2.0),
+      vy: -(isJar ? (24 + Math.random() * 34) : (14 + Math.random() * 18)) * (0.7 + 0.35 * depth),
+      r,
+      depth,
       phase: Math.random() * Math.PI * 2,
-      wobble: 10 + Math.random() * 14
+      wobble: isJar ? (5.5 + Math.random() * 8.0) : (2.2 + Math.random() * 3.5)
     });
+  }
+
+  function buildOrganicScratchPath(len, maxW) {
+    const segs = 10;
+    const pts = [];
+    let drift = 0;
+    for (let k = 0; k <= segs; k++) {
+      const t = k / segs;
+      const x = (t - 0.5) * len;
+      drift += (Math.random() - 0.5) * 1.35;
+      const y = drift * Math.sin(t * Math.PI) + (Math.random() - 0.5) * 0.7;
+      // Needle-sharp tapered ends (0 -> maxW -> 0) so scratches NEVER look like blunt sausage strokes!
+      const taper = Math.pow(Math.sin(t * Math.PI), 0.72);
+      pts.push({ x, y, w: maxW * taper });
+    }
+    return pts;
   }
 
   function tryTapSceneProp(x, y) {
@@ -10695,22 +10838,21 @@ window.GAME_ASSETS = {
       if (x >= g.hitL && x <= g.hitR && y >= g.hitT && y <= g.hitB) {
         const sp = sceneProps.summerPitcher;
         sp.foamLevel = Math.min(1.0, sp.foamLevel + 0.30);
-        const visL = Math.min(g.leftX + 3, stageW - 26);
-        const visR = Math.min(g.rightX - 3, stageW - 3);
-        const span = Math.max(8, visR - visL);
+        const visL = g.leftX + 3;
+        const visR = Math.min(g.rightX - 3, stageW - 2);
+        const span = Math.max(4, visR - visL);
         for (let i = 0; i < 12; i++) {
           if (sp.foamBubbles.length < 36) {
             sp.foamBubbles.push({
               x: visL + Math.random() * span,
-              y: g.botY - 6 - Math.random() * Math.max(8, g.botY - g.meniscusY - 8),
-              yTop: g.meniscusY - sp.foamLevel * 7,
-              vy: -(24 + Math.random() * 32),
-              r: 1.5 + Math.random() * 2.6,
+              y: g.botY - 5 - Math.random() * Math.max(6, g.botY - g.meniscusY - 6),
+              yTop: g.meniscusY - sp.foamLevel * 5,
+              vy: -(18 + Math.random() * 22),
+              r: 0.65 + Math.random() * 0.85,
               phase: Math.random() * Math.PI * 2
             });
           }
         }
-        // Shoo all little bees away from the lemonade pitcher!
         for (let i = 0; i < sp.bees.length; i++) {
           const b = sp.bees[i];
           b.fleeTimer = 3.8 + i * 0.55;
@@ -10731,12 +10873,8 @@ window.GAME_ASSETS = {
       if (x >= g.hitL && x <= g.hitR && y >= g.hitT && y <= g.hitB) {
         const fl = sceneProps.factoryFlask;
         fl.fizz = Math.min(1.6, fl.fizz + 0.65);
-        for (let i = 0; i < 14; i++) {
-          spawnFactoryBubble(g.jarL + 4, g.jarR - 4, g.jarB - 3, g.jarT + 2, true);
-        }
-        for (let i = 0; i < 6; i++) {
-          spawnFactoryBubble(g.beakerL + 2, g.beakerR - 2, g.beakerB - 2, g.beakerT + 1, false);
-        }
+        for (let i = 0; i < 14; i++) spawnFactoryBubble('jar', g);
+        for (let i = 0; i < 6; i++) spawnFactoryBubble('beaker', g);
         HdrFxLayer.spawnLabPulse(Math.min((g.jarL + g.jarR) * 0.5, stageW - 14), (g.jarT + g.jarB) * 0.5);
         canvas.dataset.flaskBubbles = String(fl.bubbles.length);
         Sound.playLabBubbles();
@@ -10749,32 +10887,52 @@ window.GAME_ASSETS = {
     if (loc === 'classic') {
       // Wooden plank wall (strictly above tabletop & well outside chip hit zone)
       if (y > 46 && y < stageH - 36 && Math.hypot(x - chipCX, y - chipCY) > chipSize * 0.50) {
-        const baseAng = -0.62 + Math.random() * 1.24;
-        const count = Math.random() < 0.55 ? 3 : 2;
+        // Clip strictly to the single wooden plank tapped so scratches NEVER cross dark plank seam gaps!
+        const nx = stageXToBgNorm(x);
+        let pL = 0.005, pR = 0.995;
+        for (let s = 0; s < WOOD_PLANK_SEAMS.length - 1; s++) {
+          if (nx >= WOOD_PLANK_SEAMS[s] && nx <= WOOD_PLANK_SEAMS[s + 1]) {
+            pL = WOOD_PLANK_SEAMS[s] + 0.006;
+            pR = WOOD_PLANK_SEAMS[s + 1] - 0.006;
+            break;
+          }
+        }
+        const clipL = bgNormToStage(pL, 0.5).x;
+        const clipR = bgNormToStage(pR, 0.5).x;
+        // Clamp scratch center gently inside plank interior so gouges look naturally carved into the plank
+        const safeX = Math.max(clipL + 4, Math.min(clipR - 4, x));
+        const baseAng = -0.52 + Math.random() * 1.04;
         const grooves = [];
-        for (let i = 0; i < count; i++) {
-          const offset = (i - (count - 1) * 0.5) * (6.2 + Math.random() * 2.2);
+        // 1 crisp primary wood gouge + 1-2 ultra-fine parallel micro-hairlines
+        const mainLen = 22 + Math.random() * 18;
+        grooves.push({
+          offY: 0,
+          pts: buildOrganicScratchPath(mainLen, 0.85 + Math.random() * 0.30),
+          isMain: true
+        });
+        const extraCnt = Math.random() < 0.65 ? 2 : 1;
+        for (let i = 0; i < extraCnt; i++) {
+          const side = i === 0 ? -1 : 1;
           grooves.push({
-            off: offset,
-            len: (24 + Math.random() * 20) * (i === 1 ? 1.15 : 0.88),
-            bend: (Math.random() - 0.5) * 9,
-            width: i === 1 ? 2.6 : (1.7 + Math.random() * 0.6)
+            offY: side * (2.6 + Math.random() * 2.4),
+            pts: buildOrganicScratchPath(mainLen * (0.55 + Math.random() * 0.30), 0.38 + Math.random() * 0.22),
+            isMain: false
           });
         }
         sceneProps.woodScratches.push({
-          x, y, ang: baseAng, grooves,
-          age: 0, holdDur: 2.2, healDur: 1.45
+          x: safeX, y, ang: baseAng, clipL, clipR, grooves,
+          age: 0, holdDur: 2.0, healDur: 1.5
         });
         if (sceneProps.woodScratches.length > 10) sceneProps.woodScratches.shift();
-        for (let i = 0; i < 6; i++) {
-          const a = baseAng + (Math.random() - 0.5) * 2.2;
-          const spd = 38 + Math.random() * 76;
+        for (let i = 0; i < 4; i++) {
+          const a = baseAng + (Math.random() - 0.5) * 2.1;
+          const spd = 28 + Math.random() * 58;
           sceneProps.woodSplinters.push({
-            x: x + (Math.random() - 0.5) * 14,
-            y: y + (Math.random() - 0.5) * 14,
+            x: safeX + (Math.random() - 0.5) * 10,
+            y: y + (Math.random() - 0.5) * 8,
             vx: Math.cos(a) * spd,
-            vy: Math.sin(a) * spd - 35,
-            len: 3.5 + Math.random() * 4.5,
+            vy: Math.sin(a) * spd - 26,
+            len: 2.0 + Math.random() * 2.6,
             rot: Math.random() * Math.PI,
             vrot: (Math.random() - 0.5) * 14,
             life: 1.0
@@ -10791,11 +10949,22 @@ window.GAME_ASSETS = {
     return false;
   }
 
+  function traceSummerPitcherClip() {
+    ctx.beginPath();
+    for (let i = 0; i < SUMMER_PITCHER_INNER_POLY.length; i++) {
+      const pt = bgNormToStage(SUMMER_PITCHER_INNER_POLY[i][0], SUMMER_PITCHER_INNER_POLY[i][1]);
+      if (i === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.closePath();
+    ctx.clip();
+  }
+
   function stepAndDrawScenePropsBack(dt, nowSec) {
     const loc = state.currentLocation || 'classic';
     const isNight = effectiveColorMode === 'dark';
 
-    // 1. CLASSIC WOOD WALL SCRATCHES (carved grooves that naturally heal after a couple seconds!)
+    // 1. CLASSIC WOOD WALL SCRATCHES (strictly plank-clipped, razor-thin organic jagged gouges in multiply blend!)
     if (loc === 'classic' && sceneProps.woodScratches.length > 0) {
       for (let i = sceneProps.woodScratches.length - 1; i >= 0; i--) {
         const sc = sceneProps.woodScratches[i];
@@ -10805,136 +10974,205 @@ window.GAME_ASSETS = {
           sceneProps.woodScratches.splice(i, 1);
           continue;
         }
-        const carve = Math.min(1, sc.age / 0.13);
+        const carve = Math.min(1, sc.age / 0.11);
         const heal = sc.age > sc.holdDur ? Math.max(0, 1 - (sc.age - sc.holdDur) / sc.healDur) : 1;
-        const vis = heal * heal; // Smooth organic close-up healing curve
+        const vis = heal * heal;
+
         ctx.save();
+        // Strictly confine scratch to its tapped wooden plank & above tabletop!
+        ctx.beginPath();
+        ctx.rect(sc.clipL, 0, Math.max(2, sc.clipR - sc.clipL), stageH - 36);
+        ctx.clip();
+
         ctx.translate(sc.x, sc.y);
         ctx.rotate(sc.ang);
         ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
         for (const gr of sc.grooves) {
-          const halfL = gr.len * 0.5 * carve;
-          const midY = gr.off + gr.bend * 0.5;
-          const w = Math.max(0.4, gr.width * (0.35 + 0.65 * heal));
-          // Pale exposed raw-wood scraped bevel along lower edge
-          ctx.globalAlpha = vis * (isNight ? 0.36 : 0.54);
-          ctx.strokeStyle = isNight ? '#c88c4b' : '#f0be7a';
-          ctx.lineWidth = w + 1.1;
+          const pts = gr.pts;
+          const maxIdx = Math.max(1, Math.min(pts.length - 1, Math.floor(carve * (pts.length - 1))));
+          const wScale = 0.25 + 0.75 * heal;
+
+          // Subtle pale exposed raw-wood fiber edge catch-light (razor-thin, never blunt!)
+          ctx.save();
+          ctx.globalAlpha = vis * (gr.isMain ? (isNight ? 0.24 : 0.38) : (isNight ? 0.15 : 0.24));
+          ctx.strokeStyle = isNight ? '#be864a' : '#e6b87c';
+          ctx.lineWidth = (gr.isMain ? 0.78 : 0.50) * wScale;
           ctx.beginPath();
-          ctx.moveTo(-halfL + 0.8, gr.off + 1.1);
-          ctx.quadraticCurveTo(0.8, midY + 1.1, halfL + 0.8, gr.off + 1.1);
+          for (let k = 0; k <= maxIdx; k++) {
+            const px = pts[k].x + 0.65;
+            const py = pts[k].y + gr.offY + 0.65;
+            if (k === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
           ctx.stroke();
-          // Deep dark carved wood furrow (tapered spindle core)
-          ctx.globalAlpha = vis * 0.90;
-          ctx.fillStyle = isNight ? '#120702' : '#241005';
+          ctx.restore();
+
+          // Deep carved jagged wood furrow drawn in 'multiply' so real wood grain stays visible inside!
+          ctx.save();
+          ctx.globalCompositeOperation = 'multiply';
+          ctx.globalAlpha = vis * (gr.isMain ? 0.88 : 0.66);
+          ctx.fillStyle = isNight ? '#160903' : '#2a1306';
           ctx.beginPath();
-          ctx.moveTo(-halfL, gr.off);
-          ctx.quadraticCurveTo(0, midY - w * 0.68, halfL, gr.off);
-          ctx.quadraticCurveTo(0, midY + w * 0.68, -halfL, gr.off);
+          for (let k = 0; k <= maxIdx; k++) {
+            const px = pts[k].x;
+            const py = pts[k].y + gr.offY - pts[k].w * wScale;
+            if (k === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          for (let k = maxIdx; k >= 0; k--) {
+            const px = pts[k].x;
+            const py = pts[k].y + gr.offY + pts[k].w * wScale;
+            ctx.lineTo(px, py);
+          }
           ctx.closePath();
           ctx.fill();
+          ctx.restore();
         }
         ctx.restore();
       }
       canvas.dataset.woodScratches = String(sceneProps.woodScratches.length);
     }
 
-    // 2. WINTER THERMOS (twisting unscrew/screw lid + continuous rising cozy steam!)
+    // 2. WINTER THERMOS (real photorealistic photo-sampled twisting lid + curved 3D recessed neck + wispy seam steam!)
     if (loc === 'winter') {
       const th = sceneProps.thermos;
       const g = getWinterThermosGeom();
       const target = th.open ? 1 : 0;
       if (Math.abs(th.openAnim - target) > 0.002) {
         const dir = target > th.openAnim ? 1 : -1;
-        th.openAnim = Math.max(0, Math.min(1, th.openAnim + dir * dt * 3.4));
-        th.twistPhase += dir * dt * 8.5;
+        th.openAnim = Math.max(0, Math.min(1, th.openAnim + dir * dt * 3.2));
+        th.twistPhase += dir * dt * 7.5;
       } else {
         th.openAnim = target;
       }
 
-      if (th.open && th.openAnim > 0.22) {
+      if (th.open && th.openAnim > 0.20) {
         th.steamAcc += dt;
-        if (th.steamAcc >= 0.115) {
+        if (th.steamAcc >= 0.13) {
           th.steamAcc = 0;
           spawnThermosSteamPuff(g, false);
         }
       }
 
-      // Draw thermos open neck gap + lifted twisting brushed-steel domed lid
-      if (th.openAnim > 0.015) {
+      if (th.openAnim > 0.01) {
         const a = th.openAnim;
         const easeA = a * a * (3 - 2 * a);
-        const liftY = easeA * g.capH * 0.44;
-        const neckW = g.capW * 0.80;
-        const neckH = Math.max(4, liftY * 0.78);
-        const cx = g.capX;
+        // Subtle realistic unscrew lift (~25% of cap height straight up -> zero sideways overhang, zero static cap peeking!)
+        const liftY = easeA * g.capH * 0.25;
+        const inset = g.capW * 0.055;
+        const neckL = g.capL + inset;
+        const neckR = g.capR - inset;
+        const neckW = neckR - neckL;
+        const sag = g.seamSag;
 
+        // 2A. Curved 3D recessed threaded inner neck collar (strictly matching cylinder perspective curve!)
         ctx.save();
-        // Exposed dark threaded inner neck & subtle warm vapor glow at the rim
-        ctx.fillStyle = isNight ? '#131d2d' : '#202b38';
-        ctx.fillRect(cx - neckW * 0.5, g.seamY - neckH, neckW, neckH + 3);
-        ctx.strokeStyle = isNight ? 'rgba(148, 184, 224, 0.34)' : 'rgba(220, 232, 245, 0.46)';
-        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(neckL, g.seamEdgeY - liftY - 1);
+        ctx.lineTo(neckR, g.seamEdgeY - liftY - 1);
+        ctx.lineTo(neckR, g.seamEdgeY + 0.5);
+        ctx.quadraticCurveTo(g.capX, g.seamEdgeY + sag * 2.0 + 0.5, neckL, g.seamEdgeY + 0.5);
+        ctx.closePath();
+        ctx.clip();
+
+        const neckG = ctx.createLinearGradient(neckL, 0, neckR, 0);
+        if (isNight) {
+          neckG.addColorStop(0.00, '#0c1320');
+          neckG.addColorStop(0.28, '#293954');
+          neckG.addColorStop(0.54, '#3d5274');
+          neckG.addColorStop(0.82, '#1a263a');
+          neckG.addColorStop(1.00, '#0a101b');
+        } else {
+          neckG.addColorStop(0.00, '#2a323c');
+          neckG.addColorStop(0.28, '#58626e');
+          neckG.addColorStop(0.55, '#788492');
+          neckG.addColorStop(0.82, '#404954');
+          neckG.addColorStop(1.00, '#232a33');
+        }
+        ctx.fillStyle = neckG;
+        ctx.fillRect(neckL, g.seamEdgeY - liftY - 2, neckW, liftY + sag * 2.2 + 4);
+
+        // Delicate curved helical screw-thread sheen following exact cylinder perspective
+        ctx.strokeStyle = isNight ? 'rgba(155, 192, 232, 0.24)' : 'rgba(225, 236, 246, 0.34)';
+        ctx.lineWidth = 0.85;
         for (let r = 1; r <= 2; r++) {
-          const ty = g.seamY - neckH * (r * 0.34);
+          const ty = g.seamEdgeY - liftY * (r * 0.36);
           ctx.beginPath();
-          ctx.moveTo(cx - neckW * 0.46, ty);
-          ctx.lineTo(cx + neckW * 0.46, ty + 1.4);
+          ctx.moveTo(neckL, ty);
+          ctx.quadraticCurveTo(g.capX, ty + sag * 1.9, neckR, ty + 0.8);
           ctx.stroke();
         }
-        // Cozy warm-white glow rising right out of the open rim
-        ctx.globalAlpha = easeA * (isNight ? 0.52 : 0.44);
-        drawSprSafe(ctx, fxSprites.steamPuff, cx - g.capW * 0.56, g.seamY - liftY - 14, g.capW * 1.12, 26);
-
-        // Lifted & twisting brushed stainless-steel thermos lid
-        ctx.globalAlpha = 1;
-        ctx.translate(cx, g.seamY - liftY);
-        const twistWobble = Math.sin(th.twistPhase * 1.6) * 0.032 * (1 - Math.abs(easeA * 2 - 1));
-        ctx.rotate(easeA * 0.085 + twistWobble);
-        const cw = g.capW;
-        const ch = g.capH;
-        const domeR = cw * 0.32;
-        const metalG = ctx.createLinearGradient(-cw * 0.5, 0, cw * 0.5, 0);
-        const shift = ((Math.sin(th.twistPhase) * 0.14) + 0.34);
-        if (isNight) {
-          metalG.addColorStop(0.0, '#1e2c44');
-          metalG.addColorStop(Math.max(0.08, shift - 0.16), '#526c94');
-          metalG.addColorStop(Math.min(0.86, shift), '#a6c6eb');
-          metalG.addColorStop(Math.min(0.95, shift + 0.20), '#3b5276');
-          metalG.addColorStop(1.0, '#162236');
-        } else {
-          metalG.addColorStop(0.0, '#626d78');
-          metalG.addColorStop(Math.max(0.08, shift - 0.16), '#b2bcc6');
-          metalG.addColorStop(Math.min(0.86, shift), '#f3f7fb');
-          metalG.addColorStop(Math.min(0.95, shift + 0.20), '#89949f');
-          metalG.addColorStop(1.0, '#4f5a65');
-        }
-        ctx.fillStyle = metalG;
-        ctx.beginPath();
-        ctx.moveTo(-cw * 0.5, 0);
-        ctx.lineTo(-cw * 0.5, -(ch - domeR));
-        ctx.quadraticCurveTo(-cw * 0.5, -ch, -cw * 0.5 + domeR, -ch);
-        ctx.lineTo(cw * 0.5 - domeR, -ch);
-        ctx.quadraticCurveTo(cw * 0.5, -ch, cw * 0.5, -(ch - domeR));
-        ctx.lineTo(cw * 0.5, 0);
-        ctx.closePath();
-        ctx.fill();
-        // Bottom rim shadow bevel of lifted lid
-        ctx.fillStyle = 'rgba(8, 12, 20, 0.62)';
-        ctx.fillRect(-cw * 0.5, -2.5, cw, 3.0);
+        // Soft ambient occlusion shadow cast directly under the lifted steel cap lip
+        const lipSh = ctx.createLinearGradient(0, g.seamEdgeY - liftY, 0, g.seamEdgeY - liftY + Math.max(4, liftY * 0.55));
+        lipSh.addColorStop(0, 'rgba(4, 8, 16, 0.72)');
+        lipSh.addColorStop(1, 'rgba(4, 8, 16, 0)');
+        ctx.fillStyle = lipSh;
+        ctx.fillRect(neckL, g.seamEdgeY - liftY - 1, neckW, Math.max(5, liftY * 0.6));
         ctx.restore();
+
+        // 2B. Real photorealistic stainless-steel cap sampled DIRECTLY from bg_winter / bg_winter_night!
+        const bgImg = isNight ? chipImages.bgWinterNight : chipImages.bgWinter;
+        if (bgImg && bgImg.complete && bgImg.naturalWidth) {
+          ctx.save();
+          const topY = g.capTopY - liftY;
+          const botEdgeY = g.seamEdgeY - liftY;
+          const domeR = g.capW * 0.28;
+          ctx.beginPath();
+          ctx.moveTo(g.capL, botEdgeY);
+          ctx.lineTo(g.capL, topY + domeR);
+          ctx.quadraticCurveTo(g.capL, topY, g.capL + domeR, topY);
+          ctx.lineTo(g.capR - domeR, topY);
+          ctx.quadraticCurveTo(g.capR, topY, g.capR, topY + domeR);
+          ctx.lineTo(g.capR, botEdgeY);
+          ctx.quadraticCurveTo(g.capX, botEdgeY + sag * 2.0, g.capL, botEdgeY);
+          ctx.closePath();
+          ctx.clip();
+
+          // Exact source rectangle of the real photographed thermos cap inside 720x1280 background
+          const sx = 0.808 * bgImg.naturalWidth;
+          const sy = 0.608 * bgImg.naturalHeight;
+          const sw = 0.119 * bgImg.naturalWidth;
+          const sh = 0.060 * bgImg.naturalHeight;
+          ctx.drawImage(bgImg, sx, sy, sw, sh, g.capL, topY, g.capW, g.capH);
+
+          // Subtle rotating metallic highlight glint ONLY while actively twisting unscrew/screw!
+          const twistActive = Math.sin(easeA * Math.PI);
+          if (twistActive > 0.04) {
+            const hlX = g.capL + g.capW * (0.5 + Math.sin(th.twistPhase) * 0.32);
+            const hlG = ctx.createLinearGradient(hlX - g.capW * 0.18, 0, hlX + g.capW * 0.18, 0);
+            hlG.addColorStop(0, 'rgba(255,255,255,0)');
+            hlG.addColorStop(0.5, isNight ? 'rgba(195,228,255,0.22)' : 'rgba(255,255,255,0.26)');
+            hlG.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.globalAlpha = twistActive;
+            ctx.fillStyle = hlG;
+            ctx.fillRect(g.capL, topY, g.capW, g.capH);
+          }
+
+          // Crisp 1px curved bottom metallic bevel edge on the raised cap lip
+          ctx.globalAlpha = 0.58;
+          ctx.strokeStyle = 'rgba(6, 10, 18, 0.85)';
+          ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          ctx.moveTo(g.capL, botEdgeY - 0.5);
+          ctx.quadraticCurveTo(g.capX, botEdgeY + sag * 2.0 - 0.5, g.capR, botEdgeY - 0.5);
+          ctx.stroke();
+          ctx.restore();
+        }
       }
 
-      // Step & draw rising curling warm steam wisps
+      // 2C. Delicate wispy translucent warm steam curling out of the unscrewed seam
       for (let i = th.steams.length - 1; i >= 0; i--) {
         const st = th.steams[i];
         st.age += dt;
         if (st.age >= st.maxAge) { th.steams.splice(i, 1); continue; }
         const p = st.age / st.maxAge;
-        st.x += (st.vx + Math.sin(nowSec * 2.4 + st.phase + p * 3.0) * 14) * dt;
+        st.vx *= Math.pow(0.95, dt * 60);
+        st.x += (st.vx + Math.sin(nowSec * 2.1 + st.phase + p * 3.4) * 10) * dt;
         st.y += st.vy * dt;
         const rad = st.r + st.grow * p;
-        const al = Math.sin(p * Math.PI) * (isNight ? 0.68 : 0.72);
+        const al = Math.sin(p * Math.PI) * (isNight ? 0.34 : 0.38);
         ctx.save();
         ctx.globalAlpha = al;
         drawSprSafe(ctx, fxSprites.steamPuff, st.x - rad, st.y - rad, rad * 2, rad * 2);
@@ -10942,7 +11180,7 @@ window.GAME_ASSETS = {
       }
     }
 
-    // 3. SUMMER LEMONADE PITCHER FOAM (creamy fizz layer & rising carbonation micro-bubbles!)
+    // 3. SUMMER LEMONADE PITCHER FOAM (strictly clipped inside inner glass walls + micro-foam texture + glass sheen!)
     if (loc === 'summer') {
       const sp = sceneProps.summerPitcher;
       const g = getSummerPitcherGeom();
@@ -10951,54 +11189,88 @@ window.GAME_ASSETS = {
         canvas.dataset.pitcherFoam = sp.foamLevel.toFixed(2);
       }
       if (sp.foamLevel > 0.015 || sp.foamBubbles.length > 0) {
-        const fL = Math.min(g.leftX + 2, stageW - 22);
-        const fR = Math.min(g.rightX - 2, stageW - 1);
-        const fW = Math.max(12, fR - fL);
-        const fH = 5 + sp.foamLevel * 12;
-        const topY = g.meniscusY - sp.foamLevel * 7.5;
-
         ctx.save();
-        // Creamy fizzy lemon foam puffs hugging the pitcher meniscus
-        if (sp.foamLevel > 0.015) {
-          const al = Math.min(0.95, sp.foamLevel * 1.45);
-          ctx.globalAlpha = al;
-          ctx.fillStyle = isNight ? 'rgba(232, 234, 206, 0.88)' : 'rgba(255, 253, 236, 0.94)';
-          const puffs = 6;
-          for (let k = 0; k < puffs; k++) {
-            const px = fL + (k + 0.5) * (fW / puffs);
-            const bob = Math.sin(nowSec * 3.8 + k * 1.4) * 1.1;
-            const pr = (fW / puffs) * (0.72 + 0.24 * Math.sin(k * 2.1)) + sp.foamLevel * 2.6;
-            ctx.beginPath();
-            ctx.ellipse(px, topY + fH * 0.35 + bob, pr, pr * 0.68, 0, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          // Bright frothy highlight rim along top of foam
-          ctx.fillStyle = '#ffffff';
-          ctx.globalAlpha = al * 0.72;
-          for (let k = 0; k < 4; k++) {
-            const px = fL + (k + 0.6) * (fW / 4.2);
-            ctx.beginPath();
-            ctx.arc(px, topY + 1.5, 1.8 + sp.foamLevel * 1.4, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-        // Rising fizzy carbonation bubbles inside the lemonade
+        traceSummerPitcherClip();
+
+        // 3A. Delicate rising carbonation micro-bubbles inside the lemonade
         for (let i = sp.foamBubbles.length - 1; i >= 0; i--) {
           const fb = sp.foamBubbles[i];
           fb.y += fb.vy * dt;
-          fb.x += Math.sin(nowSec * 8 + fb.phase) * 7 * dt;
+          fb.x += Math.sin(nowSec * 7.5 + fb.phase) * 4.5 * dt;
           if (fb.y <= fb.yTop) { sp.foamBubbles.splice(i, 1); continue; }
-          ctx.globalAlpha = 0.82;
-          ctx.fillStyle = '#fffee4';
+          const nearTop = Math.min(1, (fb.y - fb.yTop) / 5);
+          ctx.globalAlpha = (isNight ? 0.44 : 0.68) * nearTop;
+          ctx.fillStyle = isNight ? '#d6dabc' : '#fffce6';
           ctx.beginPath();
           ctx.arc(fb.x, fb.y, fb.r, 0, Math.PI * 2);
           ctx.fill();
+        }
+
+        // 3B. Fine realistic pale-lemon micro-foam meniscus strictly inside the pitcher neck!
+        if (sp.foamLevel > 0.015) {
+          const fL = g.leftX;
+          const fR = g.rightX;
+          const fW = fR - fL;
+          const foamThick = 2.5 + sp.foamLevel * 7.2;
+          const topY = g.meniscusY - foamThick * 0.72;
+          const botY = g.meniscusY + foamThick * 0.40;
+          const al = Math.min(0.92, 0.26 + sp.foamLevel * 0.70);
+
+          // Soft liquid contact shadow right beneath foam line
+          ctx.globalAlpha = al * (isNight ? 0.24 : 0.20);
+          ctx.fillStyle = isNight ? '#3a3a22' : '#9c8a34';
+          ctx.beginPath();
+          ctx.ellipse(g.midX, botY + 1.2, fW * 0.50, 2.4, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Soft curved frothy meniscus base gradient (exposure-matched to Day vs Night!)
+          const fGrad = ctx.createLinearGradient(0, topY - 1.5, 0, botY + 1.5);
+          if (isNight) {
+            fGrad.addColorStop(0.0, 'rgba(186, 192, 168, 0.76)');
+            fGrad.addColorStop(0.55, 'rgba(154, 160, 134, 0.64)');
+            fGrad.addColorStop(1.0, 'rgba(128, 134, 96, 0.14)');
+          } else {
+            fGrad.addColorStop(0.0, 'rgba(255, 254, 244, 0.88)');
+            fGrad.addColorStop(0.55, 'rgba(254, 249, 218, 0.76)');
+            fGrad.addColorStop(1.0, 'rgba(246, 232, 156, 0.16)');
+          }
+          ctx.globalAlpha = al;
+          ctx.fillStyle = fGrad;
+          ctx.beginPath();
+          ctx.ellipse(g.midX, (topY + botY) * 0.5, fW * 0.52, Math.max(2.2, (botY - topY) * 0.62), 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 44 tiny organic micro-foam bubbles clustered naturally along the curved meniscus & glass walls
+          const activeBubbles = Math.max(12, Math.round(PITCHER_MICRO_FOAM.length * Math.min(1, 0.35 + sp.foamLevel * 0.75)));
+          for (let k = 0; k < activeBubbles; k++) {
+            const mb = PITCHER_MICRO_FOAM[k];
+            const bx = fL + mb.u * fW;
+            const curveSag = Math.sin(mb.u * Math.PI) * 1.8;
+            const by = topY + mb.v * (botY - topY) + curveSag + Math.sin(nowSec * 3.0 + mb.phase) * 0.45;
+            const br = mb.rad * (0.68 + 0.42 * sp.foamLevel);
+            ctx.globalAlpha = al * (mb.bright ? (isNight ? 0.55 : 0.78) : (isNight ? 0.34 : 0.48));
+            ctx.fillStyle = mb.bright ? (isNight ? '#c8ceba' : '#ffffff') : (isNight ? '#9ca286' : '#f8f0c8');
+            ctx.beginPath();
+            ctx.arc(bx, by, br, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Front curved glass specular reflection over the foam -> reads unmistakably INSIDE the glass!
+          const glX1 = bgNormToStage(0.916, 0.610).x;
+          const glX2 = bgNormToStage(0.953, 0.610).x;
+          ctx.globalAlpha = isNight ? 0.10 : 0.22;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(glX1, topY - 2); ctx.lineTo(glX1 - 0.8, botY + 3);
+          ctx.moveTo(glX2, topY - 1); ctx.lineTo(glX2 + 0.6, botY + 3);
+          ctx.stroke();
         }
         ctx.restore();
       }
     }
 
-    // 4. FACTORY GREEN LIQUID BIOREACTOR & BEAKER BUBBLES
+    // 4. FACTORY GREEN LIQUID BIOREACTOR & LOWER BEAKER BUBBLES (strict per-vessel inner liquid clipping!)
     if (loc === 'factory') {
       const fl = sceneProps.factoryFlask;
       const g = getFactoryFlaskGeom();
@@ -11007,54 +11279,70 @@ window.GAME_ASSETS = {
         fl.spawnAcc += dt * (8 + fl.fizz * 18);
         while (fl.spawnAcc >= 1) {
           fl.spawnAcc -= 1;
-          if (Math.random() < 0.72) {
-            spawnFactoryBubble(g.jarL + 4, g.jarR - 4, g.jarB - 3, g.jarT + 2, true);
-          } else {
-            spawnFactoryBubble(g.beakerL + 2, g.beakerR - 2, g.beakerB - 2, g.beakerT + 1, false);
-          }
+          spawnFactoryBubble(Math.random() < 0.72 ? 'jar' : 'beaker', g);
         }
       }
+
       if (fl.bubbles.length > 0 || fl.ripples.length > 0) {
-        ctx.save();
+        // Step all bubbles & keep them strictly inside their own vessel horizontal bounds
         for (let i = fl.bubbles.length - 1; i >= 0; i--) {
           const b = fl.bubbles[i];
           b.y += b.vy * dt;
-          b.x += Math.sin(nowSec * 6.5 + b.phase) * b.wobble * dt;
+          b.x += Math.sin(nowSec * 6.0 + b.phase) * b.wobble * dt;
+          if (b.x < b.xMin) b.x = b.xMin;
+          if (b.x > b.xMax) b.x = b.xMax;
           if (b.y <= b.yTop) {
-            if (fl.ripples.length < 12) {
-              fl.ripples.push({ x: b.x, y: b.yTop, r: b.r * 0.8, life: 1.0 });
+            if (fl.ripples.length < 14) {
+              fl.ripples.push({ vessel: b.vessel, x: b.x, y: b.yTop, r: b.r * 0.9, life: 1.0 });
             }
             fl.bubbles.splice(i, 1);
-            continue;
           }
-          // Glossy emerald bubble with glowing lime rim & bright specular dot
-          ctx.globalAlpha = 0.88;
-          ctx.fillStyle = 'rgba(136, 255, 162, 0.42)';
-          ctx.strokeStyle = 'rgba(210, 255, 222, 0.92)';
-          ctx.lineWidth = 1.05;
-          ctx.beginPath();
-          ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = '#f2fff5';
-          ctx.beginPath();
-          ctx.arc(b.x - b.r * 0.32, b.y - b.r * 0.32, Math.max(0.7, b.r * 0.32), 0, Math.PI * 2);
-          ctx.fill();
         }
-        // Surface pop ripples at the green liquid meniscus
         for (let i = fl.ripples.length - 1; i >= 0; i--) {
           const rp = fl.ripples[i];
-          rp.life -= dt * 2.8;
-          rp.r += dt * 16;
-          if (rp.life <= 0) { fl.ripples.splice(i, 1); continue; }
-          ctx.globalAlpha = rp.life * 0.78;
-          ctx.strokeStyle = '#c8ffd6';
-          ctx.lineWidth = 1.1;
-          ctx.beginPath();
-          ctx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.38, 0, 0, Math.PI * 2);
-          ctx.stroke();
+          rp.life -= dt * 3.0;
+          rp.r += dt * (rp.vessel === 'jar' ? 12 : 7);
+          if (rp.life <= 0) fl.ripples.splice(i, 1);
         }
-        ctx.restore();
+
+        // Draw each vessel inside its OWN strict glass-liquid clip rect -> ZERO bubbles ever exit the glass!
+        const drawVessel = (vessel, vxL, vxR, vyT, vyB) => {
+          const vw = Math.max(1, vxR - vxL);
+          const vh = Math.max(1, vyB - vyT);
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(vxL, vyT - 2, vw, vh + 2);
+          ctx.clip();
+
+          for (let i = 0; i < fl.bubbles.length; i++) {
+            const b = fl.bubbles[i];
+            if (b.vessel !== vessel) continue;
+            // Smooth fade as bubble emerges at bottom and merges into surface meniscus at top
+            const fadeTop = Math.min(1, Math.max(0, (b.y - vyT) / 5.0));
+            const fadeBot = Math.min(1, Math.max(0, (vyB - b.y) / 4.0));
+            const alpha = (0.34 + 0.54 * b.depth) * fadeTop * fadeBot;
+            if (alpha <= 0.02) continue;
+            const d = b.r * 2.25;
+            ctx.globalAlpha = alpha;
+            drawSprSafe(ctx, fxSprites.labBubble, b.x - d * 0.5, b.y - d * 0.5, d, d);
+          }
+
+          // Delicate glowing emerald meniscus surface pop ripples strictly along liquid top
+          for (let i = 0; i < fl.ripples.length; i++) {
+            const rp = fl.ripples[i];
+            if (rp.vessel !== vessel) continue;
+            ctx.globalAlpha = rp.life * 0.48;
+            ctx.strokeStyle = 'rgba(196, 255, 212, 0.90)';
+            ctx.lineWidth = 0.85;
+            ctx.beginPath();
+            ctx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.30, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        };
+
+        drawVessel('jar', g.jarL, Math.min(g.jarR, stageW), g.jarT, g.jarB);
+        drawVessel('beaker', g.beakerL, Math.min(g.beakerR, stageW), g.beakerT, g.beakerB);
         canvas.dataset.flaskBubbles = String(fl.bubbles.length);
       } else if (canvas.dataset.flaskBubbles !== '0') {
         canvas.dataset.flaskBubbles = '0';
@@ -11065,23 +11353,23 @@ window.GAME_ASSETS = {
   function drawScenePropsFront(dt, nowSec) {
     const loc = state.currentLocation || 'classic';
 
-    // Flying wood splinters on Classic wall scratches
+    // Hair-thin flying wood splinters on Classic wall scratches
     if (loc === 'classic' && sceneProps.woodSplinters.length > 0) {
       ctx.save();
       for (let i = sceneProps.woodSplinters.length - 1; i >= 0; i--) {
         const sp = sceneProps.woodSplinters[i];
-        sp.life -= dt * 1.9;
+        sp.life -= dt * 2.1;
         if (sp.life <= 0) { sceneProps.woodSplinters.splice(i, 1); continue; }
-        sp.vy += 320 * dt;
+        sp.vy += 300 * dt;
         sp.x += sp.vx * dt;
         sp.y += sp.vy * dt;
         sp.rot += sp.vrot * dt;
         ctx.save();
-        ctx.globalAlpha = Math.min(1, sp.life * 1.4);
+        ctx.globalAlpha = Math.min(0.85, sp.life * 1.2);
         ctx.translate(sp.x, sp.y);
         ctx.rotate(sp.rot);
-        ctx.fillStyle = '#d99e5b';
-        ctx.fillRect(-sp.len * 0.5, -1.0, sp.len, 2.0);
+        ctx.fillStyle = '#c88e4e';
+        ctx.fillRect(-sp.len * 0.5, -0.55, sp.len, 1.1);
         ctx.restore();
       }
       ctx.restore();
@@ -11091,28 +11379,27 @@ window.GAME_ASSETS = {
     if (loc === 'summer') {
       const sp = sceneProps.summerPitcher;
       const g = getSummerPitcherGeom();
-      const homeX = Math.min(g.midX - 6, stageW - 24);
-      const homeY = g.rimY - 6;
+      const homeX = Math.min(g.midX - 4, stageW - 22);
+      const homeY = g.rimY - 7;
       let anyScared = false;
 
       for (let i = 0; i < sp.bees.length; i++) {
         const b = sp.bees[i];
         if (!b.init) {
           b.x = homeX + Math.cos(b.phase) * b.orbitR;
-          b.y = homeY + b.orbitY + Math.sin(b.phase) * 7;
+          b.y = homeY + b.orbitY + Math.sin(b.phase) * 6;
           b.init = true;
         }
         if (b.fleeTimer > 0) {
           anyScared = true;
           b.fleeTimer = Math.max(0, b.fleeTimer - dt);
           b.x += b.vx * dt;
-          b.y += (b.vy + Math.sin(nowSec * 22 + b.phase) * 45) * dt;
+          b.y += (b.vy + Math.sin(nowSec * 22 + b.phase) * 42) * dt;
           b.vx *= Math.pow(0.975, dt * 60);
           b.vy *= Math.pow(0.975, dt * 60);
         } else {
-          // Lazily hover in cute figure-8 loops around the sweet lemonade rim
           const tx = homeX + Math.cos(nowSec * (1.7 + i * 0.25) + b.phase) * b.orbitR;
-          const ty = homeY + b.orbitY + Math.sin(nowSec * (3.1 + i * 0.3) + b.phase) * 7.5;
+          const ty = homeY + b.orbitY + Math.sin(nowSec * (3.1 + i * 0.3) + b.phase) * 6.5;
           b.vx += (tx - b.x) * Math.min(1, dt * 4.2);
           b.vy += (ty - b.y) * Math.min(1, dt * 4.2);
           b.vx *= Math.pow(0.84, dt * 60);
@@ -11127,25 +11414,22 @@ window.GAME_ASSETS = {
         ctx.save();
         ctx.translate(b.x, b.y);
         ctx.scale(facing, 1);
-        // Fluttering translucent white wings
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.80)';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
         ctx.beginPath();
-        ctx.ellipse(-1.2, -3.2 + wingFlap * 1.4, 3.0, 1.8, -0.45 + wingFlap * 0.35, 0, Math.PI * 2);
+        ctx.ellipse(-1.0, -2.8 + wingFlap * 1.2, 2.7, 1.5, -0.45 + wingFlap * 0.35, 0, Math.PI * 2);
         ctx.fill();
         ctx.beginPath();
-        ctx.ellipse(1.2, -3.0 - wingFlap * 1.2, 2.5, 1.5, 0.35 - wingFlap * 0.3, 0, Math.PI * 2);
+        ctx.ellipse(1.0, -2.6 - wingFlap * 1.0, 2.2, 1.3, 0.35 - wingFlap * 0.3, 0, Math.PI * 2);
         ctx.fill();
-        // Cute tiny golden-yellow bee body with dark stripes
-        ctx.fillStyle = '#ffd426';
+        ctx.fillStyle = '#f2be22';
         ctx.beginPath();
-        ctx.ellipse(0, 0, 4.2, 2.7, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, 3.6, 2.3, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#1b1408';
-        ctx.fillRect(-1.8, -2.5, 1.3, 5.0);
-        ctx.fillRect(0.6, -2.5, 1.3, 5.0);
-        // Tiny dark head dot
+        ctx.fillRect(-1.5, -2.1, 1.1, 4.2);
+        ctx.fillRect(0.5, -2.1, 1.1, 4.2);
         ctx.beginPath();
-        ctx.arc(3.4, -0.2, 1.4, 0, Math.PI * 2);
+        ctx.arc(2.9, -0.2, 1.2, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
@@ -11297,6 +11581,7 @@ window.GAME_ASSETS = {
     chipCX = stageW * 0.5;
     chipCY = 62 + (stageH - 62) * 0.49;
     chipSize = Math.min(stageW * 0.67, (stageH - 62) * 0.80, 266);
+    if (typeof HdrFxLayer !== 'undefined' && HdrFxLayer.syncSize) HdrFxLayer.syncSize(stageW, stageH);
     rebuildVolumetricCache();
     resizeSkyCanvas();
   }
@@ -16615,6 +16900,8 @@ window.GAME_ASSETS = {
       const activeChipSrc = (curFl && sauceMassTotal > 0.08) ? compositeChipBuf : chipBuf;
       return {
         visible,
+        stageW,
+        stageH,
         loc: state.currentLocation || 'classic',
         isNight: effectiveColorMode === 'dark',
         toxIntensity,
