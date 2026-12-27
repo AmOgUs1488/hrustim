@@ -82,6 +82,7 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    isolation: isolate;
     background-color: #241006;
     background-size: cover;
     background-position: center bottom;
@@ -804,13 +805,12 @@
   }
 
   @keyframes glassTwinkle {
-    0%, 100% { opacity: 0.48; transform: scale(0.86); }
-    50% { opacity: 1; transform: scale(1.16); }
+    0%, 100% { opacity: 0.48; }
+    50% { opacity: 1; }
   }
 
+  /* Pure opacity twinkle (NO transform-box: fill-box -> avoids WebKit main-thread 30fps SVG lock!) */
   .logo-sparkle {
-    transform-box: fill-box;
-    transform-origin: center;
     animation: glassTwinkle 2.8s ease-in-out infinite;
   }
 
@@ -1265,6 +1265,20 @@
     margin-top: -62px;
     pointer-events: auto;
     touch-action: none;
+    contain: layout style paint;
+  }
+
+  /* Static GPU-composited volumetric light-beam overlay (eliminates 100% of full-screen 2D canvas beam overdraw!) */
+  #vol-light-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.94;
+    display: block;
   }
 
   #fx-canvas {
@@ -1272,10 +1286,10 @@
     inset: 0;
     width: 100%;
     height: 100%;
+    z-index: 1;
     display: block;
     cursor: pointer;
     transform: translateZ(0);
-    will-change: transform;
   }
 
   /* Sleek Liquid Glass Combo Pill floating on stage (display:none when hidden -> ZERO idle CABackdropLayer!) */
@@ -3576,6 +3590,27 @@
     box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, 0.42), 0 6px 16px rgba(0, 0, 0, 0.42);
   }
 
+  /* Zero per-frame decorative SVG CSS animations & zero CSS filter: drop-shadow passes on iOS/mobile! */
+  .game-shell.ios-mobile .logo-sparkle,
+  .game-shell.ios-mobile .xmas-bulb,
+  .game-shell.ios-mobile .santa-hat-svg,
+  .game-shell.ios-mobile .xmas-stocking {
+    animation: none !important;
+  }
+
+  .game-shell.ios-mobile .coin-icon,
+  .game-shell.ios-mobile .status-toxic .status-icon svg,
+  .game-shell.ios-mobile .card-drip,
+  .game-shell.ios-mobile .nav-btn.active svg,
+  .game-shell.ios-mobile .chip-card-img:not(.locked) {
+    filter: none !important;
+  }
+
+  .game-shell.ios-mobile .chip-card.locked .chip-card-img {
+    filter: none !important;
+    opacity: 0.42;
+  }
+
   /* ==================== TRUE WIDE-GAMUT DISPLAY-P3 & HDR ENHANCEMENT (ZERO FULL-SCREEN FILTER FLATTENING!) ==================== */
   .game-shell.hdr-on .balance-val {
     text-shadow: 0 0 16px rgba(255, 240, 178, 0.52), 0 2px 8px rgba(0, 0, 0, 0.54);
@@ -3916,7 +3951,7 @@
         </button>
       </div>
       <div class="splash-meta-col">
-        <div class="splash-meta-pill" id="splash-version-pill">Версия 0.5<br>Автосохранение <span style="color:#64ff86">✓</span></div>
+        <div class="splash-meta-pill" id="splash-version-pill">Версия 0.6 beta<br>Автосохранение <span style="color:#64ff86">✓</span></div>
         <div class="splash-prog-pill" id="splash-prog-pill">Прогресс: <span id="splash-prog-val">0</span><span class="coin-badge">$</span></div>
       </div>
     </div>
@@ -4223,6 +4258,7 @@
 
   <!-- ==================== CENTRAL INTERACTIVE CHIP STAGE ==================== -->
   <main class="stage-wrap" id="stage-wrap">
+    <img id="vol-light-img" alt="" aria-hidden="true">
     <canvas id="fx-canvas"></canvas>
     <div class="combo-pill" id="combo-pill">🔥 КОМБО x1</div>
     <div class="variant-pill" id="variant-pill">
@@ -5828,9 +5864,9 @@ window.GAME_ASSETS = {
   // Sample exact live alpha silhouette (after carving edge bites + cleaning orphans) into 64x64 grid
   // Pre-cached pristine chip geometry & 3D surface maps (ZERO getImageData / 211k blur on respawn or edge break!)
   const chipBaseMapsCache = new Map();
-  // Reusable offscreen canvas pools for flying chunks & pre-baked shatter shards (ZERO runtime canvas allocations & ZERO per-frame ctx.clip!)
+  // Reusable offscreen canvas pools for flying chunks & pre-baked shatter shards (compact on mobile to minimize iOS IOSurfaces!)
   const CHUNK_CANVAS_SZ = 96;
-  const chunkPool = Array.from({ length: 10 }, () => {
+  const chunkPool = Array.from({ length: isTouchMobile ? 5 : 10 }, () => {
     const c = document.createElement('canvas');
     c.width = CHUNK_CANVAS_SZ; c.height = CHUNK_CANVAS_SZ;
     return { c, ctx: c.getContext('2d') };
@@ -5838,7 +5874,7 @@ window.GAME_ASSETS = {
   let chunkPoolIdx = 0;
 
   const SHARD_CANVAS_SZ = 124;
-  const shardPool = Array.from({ length: 8 }, () => {
+  const shardPool = Array.from({ length: isTouchMobile ? 6 : 8 }, () => {
     const c = document.createElement('canvas');
     c.width = SHARD_CANVAS_SZ; c.height = SHARD_CANVAS_SZ;
     return { c, ctx: c.getContext('2d') };
@@ -7156,9 +7192,29 @@ window.GAME_ASSETS = {
 
     chipState.lastBakedSog = chipState.sogginess;
     chipBufDirty = false;
+    // Snapshot baked chipBuf into an immutable GPU HTMLImageElement on mobile so renderFrame()
+    // executes ZERO mutable canvas->canvas GPUProcess sync barriers per frame!
+    if (isTouchMobile && typeof refreshChipSnapImage === 'function') {
+      refreshChipSnapImage();
+    }
   }
 
-  // ==================== HARDWARE TIER, PRE-BAKED SPRITES & VOLUMETRIC LIGHTING CACHE ====================
+  const chipSnapImg = new Image();
+  let chipSnapReady = false;
+  let chipSnapGen = 0;
+  function refreshChipSnapImage() {
+    const gen = ++chipSnapGen;
+    chipSnapReady = false;
+    try {
+      const url = chipBuf.toDataURL('image/png');
+      chipSnapImg.onload = () => { if (gen === chipSnapGen) chipSnapReady = true; };
+      chipSnapImg.src = url;
+    } catch (_) {
+      chipSnapReady = false;
+    }
+  }
+
+  // ==================== HARDWARE TIER, IMMUTABLE GPU SPRITE TEXTURES & VOLUMETRIC LAYER ====================
   const perfState = {
     lowEndHW: (typeof navigator !== 'undefined' && ((navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) || (navigator.deviceMemory && navigator.deviceMemory <= 4)))
       || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches),
@@ -7173,19 +7229,50 @@ window.GAME_ASSETS = {
     gameShell.classList.add('perf-lite');
   }
 
+  // Single reusable scratch canvas to bake ALL static sprites into immutable HTMLImageElement GPU textures!
+  // Eliminates 21+ mutable offscreen <canvas> IOSurfaces & per-frame iOS WebKit GPUProcess sync barriers!
+  const _sprBakeCanvas = document.createElement('canvas');
+  const _sprBakeCtx = _sprBakeCanvas.getContext('2d');
+
   function makeRadialSprite(size, stops) {
-    const c = document.createElement('canvas');
-    c.width = size; c.height = size;
-    const g = c.getContext('2d');
+    _sprBakeCanvas.width = size;
+    _sprBakeCanvas.height = size;
+    _sprBakeCtx.clearRect(0, 0, size, size);
     const r = size * 0.5;
-    const grad = g.createRadialGradient(r, r, 0, r, r, r);
+    const grad = _sprBakeCtx.createRadialGradient(r, r, 0, r, r, r);
     for (let i = 0; i < stops.length; i++) grad.addColorStop(stops[i][0], stops[i][1]);
-    g.fillStyle = grad;
-    g.fillRect(0, 0, size, size);
-    return c;
+    _sprBakeCtx.fillStyle = grad;
+    _sprBakeCtx.fillRect(0, 0, size, size);
+    const img = new Image();
+    img.src = _sprBakeCanvas.toDataURL('image/png');
+    return img;
   }
 
-  // Pre-baked offscreen glow/smoke/shadow sprites (eliminates per-frame shadowBlur & createRadialGradient!)
+  function makeSnowflakeSprite() {
+    const size = 32;
+    _sprBakeCanvas.width = size;
+    _sprBakeCanvas.height = size;
+    _sprBakeCtx.clearRect(0, 0, size, size);
+    const c = size * 0.5;
+    const grad = _sprBakeCtx.createRadialGradient(c, c, 0, c, c, c);
+    grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    grad.addColorStop(0.28, 'rgba(232, 248, 255, 0.92)');
+    grad.addColorStop(0.62, 'rgba(148, 214, 255, 0.28)');
+    grad.addColorStop(1, 'rgba(120, 196, 255, 0)');
+    _sprBakeCtx.fillStyle = grad;
+    _sprBakeCtx.fillRect(0, 0, size, size);
+    const img = new Image();
+    img.src = _sprBakeCanvas.toDataURL('image/png');
+    return img;
+  }
+
+  function drawSprSafe(targetCtx, spr, x, y, w, h) {
+    if (!spr) return;
+    if (spr.tagName === 'IMG' && (!spr.complete || !spr.naturalWidth)) return;
+    targetCtx.drawImage(spr, x, y, w, h);
+  }
+
+  // Pre-baked immutable HTMLImageElement glow/smoke/shadow sprites (ZERO offscreen canvas sync stalls!)
   const fxSprites = {
     shadowWarm:  makeRadialSprite(96, [[0, 'rgba(18, 7, 1, 0.72)'], [0.36, 'rgba(22, 9, 2, 0.42)'], [0.72, 'rgba(22, 9, 2, 0.12)'], [1, 'rgba(22, 9, 2, 0)']]),
     shadowIce:   makeRadialSprite(96, [[0, 'rgba(10, 26, 54, 0.62)'], [0.38, 'rgba(16, 38, 74, 0.34)'], [0.74, 'rgba(20, 44, 84, 0.10)'], [1, 'rgba(20, 44, 84, 0)']]),
@@ -7201,7 +7288,8 @@ window.GAME_ASSETS = {
     dustOrange:  makeRadialSprite(64, [[0, 'rgba(255, 134, 24, 0.56)'], [0.55, 'rgba(255, 106, 12, 0.22)'], [1, 'rgba(255, 90, 0, 0)']]),
     dustGold:    makeRadialSprite(64, [[0, 'rgba(255, 214, 96, 0.48)'], [0.55, 'rgba(255, 184, 58, 0.18)'], [1, 'rgba(255, 160, 40, 0)']]),
     dustCream:   makeRadialSprite(64, [[0, 'rgba(255, 240, 186, 0.42)'], [0.55, 'rgba(246, 218, 136, 0.14)'], [1, 'rgba(246, 210, 120, 0)']]),
-    toxBubble:   makeRadialSprite(48, [[0, 'rgba(230, 255, 234, 0.78)'], [0.52, 'rgba(84, 255, 102, 0.44)'], [0.92, 'rgba(154, 255, 166, 0.56)'], [1, 'rgba(24, 185, 48, 0)']])
+    toxBubble:   makeRadialSprite(48, [[0, 'rgba(230, 255, 234, 0.78)'], [0.52, 'rgba(84, 255, 102, 0.44)'], [0.92, 'rgba(154, 255, 166, 0.56)'], [1, 'rgba(24, 185, 48, 0)']]),
+    snowDot:     makeSnowflakeSprite()
   };
 
   // Pre-cached per-flavor RGB & landing cushion sprites (ZERO per-frame hexToRgb / createRadialGradient!)
@@ -7301,7 +7389,8 @@ window.GAME_ASSETS = {
     return SCENE_LIGHT_PROFILES[loc + '_' + mode] || SCENE_LIGHT_PROFILES.classic_light;
   }
 
-  // Cached Half-Resolution Offscreen Volumetric Light-Shaft Canvas (Zero bottom seam + 1 cheap drawImage!)
+  // Static GPU-composited volumetric light-beam overlay (<img id="vol-light-img"> baked ONLY on resize/theme switch!)
+  const elVolLightImg = document.getElementById('vol-light-img');
   const volLightBuf = document.createElement('canvas');
   const volLightCtx = volLightBuf.getContext('2d');
   let volLightReady = false;
@@ -7404,6 +7493,9 @@ window.GAME_ASSETS = {
     volLightCtx.restore();
 
     volLightReady = true;
+    if (elVolLightImg) {
+      try { elVolLightImg.src = volLightBuf.toDataURL('image/png'); } catch (_) {}
+    }
   }
 
   // ==================== TIMED RECURRING SCENE EVENTS (EVERY 5 MIN FOR 2 MIN!) ====================
@@ -8249,8 +8341,8 @@ window.GAME_ASSETS = {
   function resizeCanvas() {
     const rect = stageWrap.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    // Smart GPU fill-rate cap: 1.5x max on iOS/mobile (44% fewer pixels than 2x, 75% fewer than 3x -> crisp & smooth!), 2.0x on desktop
-    const maxDpr = isTouchMobile ? (perfState.lite ? 1.25 : 1.5) : (perfState.lite ? 1.5 : 2.0);
+    // Smart GPU fill-rate cap: 1.25x max on iOS/mobile (1.0x in perf-lite -> 82% fewer pixels than 3x Retina while matching 360px chip sprites!), 2.0x on desktop
+    const maxDpr = isTouchMobile ? (perfState.lite ? 1.0 : 1.25) : (perfState.lite ? 1.5 : 2.0);
     const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     stageW = rect.width;
     stageH = rect.height;
@@ -9925,7 +10017,9 @@ window.GAME_ASSETS = {
   // Draw unified Chip + Cracks + Conformal 3D Sauce with seamless gravitational wing droop when soggy!
   function drawHeroChipComposite(nowSec, flavor, overdrive, chipDrawX, chipDrawY, curScale) {
     const hasSauce = !!(flavor && sauceMassTotal > 0.08);
-    let srcChipBuf = chipBuf;
+    // On iOS/mobile, draw from immutable GPU HTMLImageElement snapshot whenever intact/baked so
+    // renderFrame() executes ZERO mutable canvas->canvas GPUProcess sync barriers!
+    let srcChipBuf = (isTouchMobile && chipSnapReady && chipSnapImg.complete && chipSnapImg.naturalWidth) ? chipSnapImg : chipBuf;
     if (hasSauce) {
       if (sauceBufDirty) {
         renderSauceBuffer(flavor);
@@ -10688,18 +10782,11 @@ window.GAME_ASSETS = {
     const lp = getSceneLightProfile();
     const comboBoost = Math.min(1, comboCount / 30);
 
-    // 1. VOLUMETRIC LIGHTING LAYER & TIMED SCENE EVENTS (5-min/2-min Fireworks & Summer Leaves!)
-    // Uses direct hardware-native 'source-over' instead of WebKit-slow full-screen 'screen' composite!
+    // 1. TIMED SCENE EVENTS (5-min/2-min Fireworks & Summer Leaves!)
+    // Note: Volumetric light shafts now live on static GPU-composited <img id="vol-light-img"> -> ZERO full-screen canvas overdraw!
     stepAndDrawSkyEvents(dt, nowSec);
-    if (volLightReady) {
-      const volPulse = 0.88 + 0.12 * Math.sin(nowSec * 0.85);
-      ctx.save();
-      ctx.globalAlpha = Math.min(1, volPulse * 0.96);
-      ctx.drawImage(volLightBuf, 0, 0, stageW, stageH);
-      ctx.restore();
-    }
 
-    // 1B. Selective Dynamic Spotlight & Scene Ambient Glow Halo (Pre-baked sprite -> 0 per-frame gradient allocs!)
+    // 1B. Selective Dynamic Spotlight & Scene Ambient Glow Halo (Immutable HTMLImageElement texture -> ZERO canvas sync!)
     {
       const glowR = chipSize * (chipState.variant === 'golden' ? 0.96 : (0.82 + comboBoost * 0.15));
       let glowSpr = lp.glowSprite;
@@ -10715,27 +10802,29 @@ window.GAME_ASSETS = {
         glowAlpha = 0.40 + comboBoost * 0.16;
       }
       ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = Math.min(0.88, glowAlpha * (state.hdrEnabled ? 1.26 : 1.0));
-      ctx.drawImage(glowSpr, chipDrawX - glowR, chipDrawY - glowR, glowR * 2, glowR * 2);
+      if (!isTouchMobile) ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = Math.min(0.88, glowAlpha * (isTouchMobile ? 0.72 : 1.12));
+      drawSprSafe(ctx, glowSpr, chipDrawX - glowR, chipDrawY - glowR, glowR * 2, glowR * 2);
 
       // Living scene light pulses (Edison bulbs in Summer Night, emerald bioreactor & tile reflection in Factory, firework flash in Winter!)
-      if (isNight && loc === 'summer') {
-        const bPulse = 0.22 + 0.06 * Math.sin(nowSec * 2.2);
-        ctx.globalAlpha = bPulse;
-        ctx.drawImage(fxSprites.glowWarm, stageW * 0.5 - 140, -52, 280, 150);
-      } else if (loc === 'factory') {
-        const rPulse = (isNight ? 0.34 : 0.22) + 0.08 * Math.sin(nowSec * 2.4);
-        ctx.globalAlpha = rPulse;
-        ctx.drawImage(fxSprites.glowGreen, stageW - 130, stageH * 0.22 - 130, 260, 260);
-      } else if (loc === 'classic' && isNight) {
-        const cPulse = 0.18 + 0.05 * Math.sin(nowSec * 2.6);
-        ctx.globalAlpha = cPulse;
-        ctx.drawImage(fxSprites.glowWarm, chipCX - 140, -35, 280, 220);
-      } else if (loc === 'winter' && sceneEvent.skyFlashes.length > 0) {
-        const latestFl = sceneEvent.skyFlashes[sceneEvent.skyFlashes.length - 1];
-        ctx.globalAlpha = latestFl.life * 0.22;
-        ctx.drawImage(latestFl.spr, chipDrawX - chipSize * 0.85, chipDrawY - chipSize * 0.85, chipSize * 1.7, chipSize * 1.7);
+      if (!isTouchMobile) {
+        if (isNight && loc === 'summer') {
+          const bPulse = 0.22 + 0.06 * Math.sin(nowSec * 2.2);
+          ctx.globalAlpha = bPulse;
+          drawSprSafe(ctx, fxSprites.glowWarm, stageW * 0.5 - 140, -52, 280, 150);
+        } else if (loc === 'factory') {
+          const rPulse = (isNight ? 0.34 : 0.22) + 0.08 * Math.sin(nowSec * 2.4);
+          ctx.globalAlpha = rPulse;
+          drawSprSafe(ctx, fxSprites.glowGreen, stageW - 130, stageH * 0.22 - 130, 260, 260);
+        } else if (loc === 'classic' && isNight) {
+          const cPulse = 0.18 + 0.05 * Math.sin(nowSec * 2.6);
+          ctx.globalAlpha = cPulse;
+          drawSprSafe(ctx, fxSprites.glowWarm, chipCX - 140, -35, 280, 220);
+        } else if (loc === 'winter' && sceneEvent.skyFlashes.length > 0) {
+          const latestFl = sceneEvent.skyFlashes[sceneEvent.skyFlashes.length - 1];
+          ctx.globalAlpha = latestFl.life * 0.22;
+          drawSprSafe(ctx, latestFl.spr, chipDrawX - chipSize * 0.85, chipDrawY - chipSize * 0.85, chipSize * 1.7, chipSize * 1.7);
+        }
       }
       ctx.restore();
     }
@@ -10837,9 +10926,9 @@ window.GAME_ASSETS = {
     }
 
     // 4. Location & Time-of-Day Aware Ambient Atmosphere (Snow / Fireflies / Pollen / Sparks / Embers)
-    const maxMotes = perfState.lite
-      ? (loc === 'winter' ? 16 : 9)
-      : (loc === 'winter' ? 34 : (16 + Math.floor(comboCount / 5)));
+    const maxMotes = (perfState.lite || isTouchMobile)
+      ? (loc === 'winter' ? 16 : 10)
+      : (loc === 'winter' ? 32 : (16 + Math.floor(comboCount / 5)));
     if (ambientMotes.length < maxMotes && Math.random() < (loc === 'winter' ? 0.40 : 0.24)) {
       if (loc === 'winter') {
         ambientMotes.push({
@@ -10899,24 +10988,11 @@ window.GAME_ASSETS = {
         m.y += m.vy * dt;
         m.life -= dt * 0.14;
         if (m.life <= 0 || m.y > stageH + 10) { ambientMotes.splice(i, 1); continue; }
-        const a = Math.min(0.88, Math.sin(m.life * Math.PI) * 1.15);
-        if (state.hdrEnabled && !perfState.lite && m.r >= 2.4) {
-          ctx.globalAlpha = a * 0.42;
-          ctx.drawImage(fxSprites.glowCyan, m.x - m.r * 3.0, m.y - m.r * 3.0, m.r * 6.0, m.r * 6.0);
-        }
+        const a = Math.min(0.90, Math.sin(m.life * Math.PI) * 1.15);
         ctx.globalAlpha = a;
-        ctx.fillStyle = m.color;
-        ctx.beginPath();
-        ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
-        ctx.fill();
-        if (m.r >= 3.1 && !perfState.lite) {
-          ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-          ctx.lineWidth = 0.85;
-          ctx.beginPath();
-          ctx.moveTo(m.x - m.r * 1.4, m.y); ctx.lineTo(m.x + m.r * 1.4, m.y);
-          ctx.moveTo(m.x, m.y - m.r * 1.4); ctx.lineTo(m.x, m.y + m.r * 1.4);
-          ctx.stroke();
-        }
+        // Single pre-baked immutable snowflake sprite blit -> ZERO per-snowflake arc() / stroke() vector tessellation!
+        const sz = m.r * 4.4;
+        drawSprSafe(ctx, fxSprites.snowDot, m.x - sz * 0.5, m.y - sz * 0.5, sz, sz);
       } else if (m.kind === 'firefly') {
         m.x += (m.vx + Math.sin(nowSec * 2.4 + m.phase) * 16) * dt;
         m.y += (m.vy + Math.cos(nowSec * 1.9 + m.phase) * 8) * dt;
@@ -10986,21 +11062,20 @@ window.GAME_ASSETS = {
     } else if (!chipState.shattering) {
       drawHeroChipComposite(nowSec, chipState.dissolving ? null : flavor, overdrive || chipState.dissolving, chipDrawX, chipDrawY, curScale);
 
-      // 6A. True Additive HDR Specular Bloom Pass (warm golden highlight on chip + subtle outer-edge Factory emerald rim!)
+      // 6A. True Additive HDR Specular Bloom Pass (single-pass 'source-over' on iOS/mobile to avoid Metal pipeline flushes!)
       if (state.hdrEnabled && !chipState.dissolving) {
         ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
+        if (!isTouchMobile) ctx.globalCompositeOperation = 'lighter';
         const bloomR = chipSize * 0.44 * curScale;
         const bx = chipDrawX + lp.keyX * chipSize * 0.12 * curScale;
         const by = chipDrawY + lp.keyY * chipSize * 0.14 * curScale;
         const hdrSpr = overdrive ? fxSprites.glowGreen : (loc === 'winter' ? fxSprites.glowCyan : fxSprites.glowGold);
-        ctx.globalAlpha = isNight ? 0.24 : 0.22;
-        ctx.drawImage(hdrSpr, bx - bloomR, by - bloomR, bloomR * 2, bloomR * 2);
+        ctx.globalAlpha = isTouchMobile ? 0.18 : (isNight ? 0.24 : 0.22);
+        drawSprSafe(ctx, hdrSpr, bx - bloomR, by - bloomR, bloomR * 2, bloomR * 2);
         if (loc === 'factory') {
-          // Subtle emerald bioreactor rim bounce strictly along the right outer edge of the chip!
           const rimR = chipSize * 0.34 * curScale;
-          ctx.globalAlpha = isNight ? 0.22 : 0.14;
-          ctx.drawImage(fxSprites.glowGreen, chipDrawX + chipSize * 0.36 * curScale - rimR, chipDrawY - chipSize * 0.08 * curScale - rimR, rimR * 2, rimR * 2);
+          ctx.globalAlpha = isNight ? 0.20 : 0.14;
+          drawSprSafe(ctx, fxSprites.glowGreen, chipDrawX + chipSize * 0.36 * curScale - rimR, chipDrawY - chipSize * 0.08 * curScale - rimR, rimR * 2, rimR * 2);
         }
         ctx.restore();
       }
@@ -12274,7 +12349,7 @@ window.GAME_ASSETS = {
       </div>
 
       <div class="settings-footer-card" id="settings-footer-info">
-        <div class="settings-footer-ver">ХРУСТИМ! • Версия 0.5</div>
+        <div class="settings-footer-ver">ХРУСТИМ! • Версия 0.6 beta</div>
         <div class="settings-footer-p3">✨ HDR включён по умолчанию • Display-P3</div>
         <div class="settings-footer-meta">
           ${p3HwLabel}<br>
@@ -13160,7 +13235,7 @@ window.GAME_ASSETS = {
         spInfoIcon.textContent = 'ℹ️';
         spInfoTitle.textContent = 'О игре «ХРУСТИМ!»';
         spInfoBody.innerHTML = `
-          <div>Версия <b>0.5</b> — картофельный кликер с физикой соусов, трещин, редких чипсов, 4 локациями, ночным режимом и HDR.</div>
+          <div>Версия <b>0.6 beta</b> — картофельный кликер с физикой соусов, трещин, редких чипсов, 4 локациями, ночным режимом и HDR.</div>
           <div style="margin-top:6px;opacity:0.85">Автосохранение работает локально на вашем устройстве.</div>
         `;
       }
