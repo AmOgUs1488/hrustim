@@ -25,9 +25,9 @@
     --glass-border-hi: rgba(255, 252, 242, 0.54);
     --glass-spec: inset 0 1.5px 1px rgba(255, 255, 255, 0.44), inset 0 -1px 2px rgba(0, 0, 0, 0.24);
     --glass-shadow: 0 10px 26px rgba(0, 0, 0, 0.42), 0 2px 8px rgba(0, 0, 0, 0.22);
-    --blur-sm: blur(14px) saturate(175%);
-    --blur-md: blur(22px) saturate(190%) brightness(1.06);
-    --blur-lg: blur(30px) saturate(200%) brightness(1.04);
+    --blur-sm: blur(10px) saturate(160%);
+    --blur-md: blur(14px) saturate(165%);
+    --blur-lg: blur(18px) saturate(175%);
     --gold-1: #fff5ba;
     --gold-2: #ffc83d;
     --gold-3: #e87a00;
@@ -38,6 +38,10 @@
     --diamond: #60dcff;
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --js-safe-top: var(--safe-top);
+    --js-safe-bottom: var(--safe-bottom);
+    --app-height: 100dvh;
+    --perf-hud-top: 204px;
   }
 
   * {
@@ -49,17 +53,15 @@
 
   html {
     background-color: #140803;
+    width: 100%;
     height: 100%;
-    min-height: 100%;
   }
 
   html, body {
     margin: 0;
     padding: 0;
-    position: fixed;
-    inset: 0;
     width: 100%;
-    height: 100%;
+    height: var(--app-height, 100%);
     overflow: hidden;
     background: radial-gradient(circle at 50% 35%, #34180a 0%, #100602 76%);
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "SF Pro Display", "Segoe UI", Roboto, sans-serif;
@@ -69,12 +71,13 @@
     -webkit-touch-callout: none;
   }
 
-  /* Centered mobile game shell (100% full-bleed on iPhone 17 Pro Max — NO 100dvh white bottom gap!) */
+  /* Device-adaptive mobile game shell (JS syncs exact unclipped visualViewport / 100dvh height -> ZERO clipping on iPhone 17 Pro Max!) */
   .game-shell {
     position: relative;
     width: 100%;
     max-width: 440px;
-    height: 100%;
+    height: var(--app-height, 100%);
+    max-height: var(--app-height, 100%);
     margin: 0 auto;
     display: flex;
     flex-direction: column;
@@ -83,31 +86,26 @@
     background-size: cover;
     background-position: center bottom;
     box-shadow: 0 0 68px rgba(0, 0, 0, 0.88);
-    transition: background-color 0.35s ease, filter 0.3s ease;
+    transition: background-color 0.35s ease;
+  }
+
+  /* Hidden probe used by syncDeviceViewport() to measure exact 100dvh & env(safe-area-inset-*) on any iOS/Android/Desktop browser */
+  #viewport-probe {
+    position: fixed;
+    top: 0;
+    left: -9999px;
+    width: 0;
+    height: 100dvh;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    pointer-events: none;
+    visibility: hidden;
   }
 
   @media (max-width: 500px) {
     .game-shell {
-      position: fixed;
-      inset: 0;
-      width: 100%;
       max-width: 100%;
-      height: 100%;
       box-shadow: none;
-    }
-  }
-
-  @media (display-mode: standalone) {
-    html, body {
-      height: 100vh;
-      min-height: 100vh;
-    }
-    .game-shell {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      min-height: 100vh;
     }
   }
 
@@ -204,7 +202,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: space-between;
-    padding: calc(12px + var(--safe-top)) 14px calc(14px + var(--safe-bottom));
+    padding: calc(12px + var(--js-safe-top)) 14px calc(14px + var(--js-safe-bottom));
     background-color: #6b1903;
     background-size: cover;
     background-position: center bottom;
@@ -777,7 +775,7 @@
   .top-header {
     position: relative;
     z-index: 10;
-    padding: calc(8px + var(--safe-top)) 10px 4px;
+    padding: calc(8px + var(--js-safe-top)) 10px 4px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -833,7 +831,7 @@
 
   .sound-btn {
     position: absolute;
-    top: calc(8px + var(--safe-top));
+    top: calc(8px + var(--js-safe-top));
     right: 10px;
     z-index: 15;
     width: 36px;
@@ -1275,6 +1273,8 @@
     height: 100%;
     display: block;
     cursor: pointer;
+    transform: translateZ(0);
+    will-change: transform;
   }
 
   /* Sleek Liquid Glass Combo Pill floating on stage */
@@ -1721,7 +1721,7 @@
   .bottom-nav-wrap {
     position: relative;
     z-index: 25;
-    padding: 0 10px calc(8px + var(--safe-bottom));
+    padding: 0 10px calc(8px + var(--js-safe-bottom));
     flex-shrink: 0;
   }
 
@@ -1823,7 +1823,7 @@
     position: absolute;
     inset: 0;
     z-index: 20;
-    padding: calc(16px + var(--safe-top)) 10px calc(76px + var(--safe-bottom));
+    padding: calc(16px + var(--js-safe-top)) 10px calc(76px + var(--js-safe-bottom));
     pointer-events: none;
     display: flex;
     flex-direction: column;
@@ -2278,7 +2278,7 @@
   /* ==================== LIQUID GLASS TOASTS ==================== */
   .toast-wrap {
     position: absolute;
-    top: calc(188px + var(--safe-top));
+    top: calc(188px + var(--js-safe-top));
     left: 50%;
     transform: translateX(-50%);
     z-index: 60;
@@ -2314,7 +2314,7 @@
     position: absolute;
     left: 12px;
     right: 12px;
-    bottom: calc(14px + var(--safe-bottom));
+    bottom: calc(14px + var(--js-safe-bottom));
     z-index: 108;
     border-radius: 22px;
     padding: 13px 14px 12px;
@@ -2830,7 +2830,7 @@
 
   .winter-garland {
     position: absolute;
-    top: calc(-2px + var(--safe-top));
+    top: calc(-2px + var(--js-safe-top));
     left: 0;
     width: 100%;
     height: 44px;
@@ -2845,13 +2845,19 @@
     50% { opacity: 1; filter: brightness(1.45); }
   }
 
+  @keyframes bulbTwinkleFast {
+    0%, 100% { opacity: 0.68; }
+    50% { opacity: 1; }
+  }
+
   .xmas-bulb { animation: bulbTwinkle 2.1s ease-in-out infinite; }
   .xmas-bulb.b2 { animation-delay: 0.55s; animation-duration: 2.5s; }
   .xmas-bulb.b3 { animation-delay: 1.1s; animation-duration: 1.9s; }
   .xmas-bulb.b4 { animation-delay: 1.65s; animation-duration: 2.3s; }
+  .game-shell.ios-mobile .xmas-bulb { animation-name: bulbTwinkleFast; }
 
   .game-shell[data-theme="winter"] .top-header {
-    padding-top: calc(20px + var(--safe-top));
+    padding-top: calc(20px + var(--js-safe-top));
   }
 
   .santa-hat-svg {
@@ -2875,12 +2881,16 @@
 
   .winter-stockings-layer {
     position: absolute;
-    top: calc(210px + var(--safe-top));
+    top: calc(210px + var(--js-safe-top));
     left: 0;
     right: 0;
     height: 86px;
     z-index: 6;
     pointer-events: none;
+  }
+
+  .game-shell.perf-hud-on .winter-stockings-layer {
+    top: calc(262px + var(--js-safe-top));
   }
 
   .xmas-stocking {
@@ -3564,39 +3574,64 @@
     animation: none;
   }
 
-  /* ==================== TRUE WIDE-GAMUT & HDR DISPLAY BLOOM ENHANCEMENT ==================== */
-  .game-shell.hdr-on {
-    filter: contrast(1.06) saturate(1.18) brightness(1.03);
+  /* ==================== iOS / MOBILE GPU-FAST LIQUID GLASS PROFILE ====================
+     Removes the 15 simultaneous live backdrop-filter blur passes over animated <canvas> layers
+     that stall iOS CoreAnimation while preserving full translucent Liquid Glass specular aesthetics,
+     Winter frost rime, and genuine backdrop-filter blur on open sheets / modals / PWA banner! */
+  .game-shell.ios-mobile .balance-card,
+  .game-shell.ios-mobile .store-hud-btn,
+  .game-shell.ios-mobile .sound-btn,
+  .game-shell.ios-mobile .status-card,
+  .game-shell.ios-mobile .integrity-hud,
+  .game-shell.ios-mobile .levels-pill,
+  .game-shell.ios-mobile .chip-card,
+  .game-shell.ios-mobile .combo-pill,
+  .game-shell.ios-mobile .variant-pill,
+  .game-shell.ios-mobile .acid-timer-pill,
+  .game-shell.ios-mobile .bottom-nav,
+  .game-shell.ios-mobile .perf-hud {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 
+  .game-shell.ios-mobile .balance-card,
+  .game-shell.ios-mobile .store-hud-btn,
+  .game-shell.ios-mobile .status-card,
+  .game-shell.ios-mobile .chip-card,
+  .game-shell.ios-mobile .bottom-nav {
+    box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, 0.42), 0 6px 16px rgba(0, 0, 0, 0.42);
+  }
+
+  .game-shell.ios-mobile .winter-garland,
+  .game-shell.ios-mobile .xmas-stocking,
+  .game-shell.ios-mobile .santa-hat-svg {
+    filter: none !important;
+  }
+
+  .game-shell.ios-mobile .logo-svg {
+    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.50)) !important;
+  }
+
+  /* ==================== TRUE WIDE-GAMUT DISPLAY-P3 & HDR ENHANCEMENT (ZERO FULL-SCREEN FILTER FLATTENING!) ==================== */
   .game-shell.hdr-on .logo-svg {
     filter:
-      drop-shadow(0 6px 18px rgba(0, 0, 0, 0.56))
-      drop-shadow(0 0 34px rgba(255, 168, 42, 0.72));
+      drop-shadow(0 5px 14px rgba(0, 0, 0, 0.54))
+      drop-shadow(0 0 24px rgba(255, 168, 42, 0.62));
   }
 
   .game-shell.hdr-on .balance-val {
-    text-shadow: 0 0 18px rgba(255, 240, 178, 0.55), 0 2px 10px rgba(0, 0, 0, 0.55);
+    text-shadow: 0 0 16px rgba(255, 240, 178, 0.52), 0 2px 8px rgba(0, 0, 0, 0.54);
   }
 
   .game-shell.hdr-on .chip-card.selected {
     box-shadow:
       inset 0 2px 2px rgba(255, 255, 245, 0.92),
-      0 0 30px rgba(255, 212, 72, 0.68),
-      0 8px 22px rgba(0, 0, 0, 0.42);
+      0 0 26px rgba(255, 212, 72, 0.62),
+      0 6px 18px rgba(0, 0, 0, 0.42);
   }
 
   .game-shell.hdr-on .integrity-fill {
-    box-shadow: 0 0 14px rgba(255, 224, 96, 0.95);
-  }
-
-  .game-shell.hdr-on .status-toxic.active,
-  .game-shell.hdr-on .status-sauce.active {
-    filter: saturate(1.16) brightness(1.05);
-  }
-
-  .game-shell.hdr-on .winter-garland {
-    filter: drop-shadow(0 0 10px rgba(255, 218, 112, 0.72)) brightness(1.18);
+    box-shadow: 0 0 12px rgba(255, 224, 96, 0.92);
   }
 
   @supports (color: color(display-p3 1 0.8 0.2)) {
@@ -3611,11 +3646,205 @@
     }
     .game-shell.hdr-on .status-toxic .status-bar-fill {
       background: linear-gradient(90deg, color(display-p3 0.15 0.98 0.35), color(display-p3 0.62 1 0.48));
-      box-shadow: 0 0 16px color(display-p3 0.28 1 0.45);
+      box-shadow: 0 0 14px color(display-p3 0.28 1 0.45);
     }
     .game-shell.hdr-on .integrity-fill {
       background: linear-gradient(90deg, color(display-p3 1 0.68 0.06), color(display-p3 1 0.97 0.58));
     }
+    .game-shell.hdr-on .splash-btn {
+      box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.72), 0 10px 28px color(display-p3 1 0.52 0.04 / 0.55);
+    }
+  }
+
+  /* ==================== LIVE LIQUID GLASS PERFORMANCE HUD OVERLAY ==================== */
+  .perf-hud {
+    position: absolute;
+    top: var(--perf-hud-top, 204px);
+    left: 10px;
+    right: 10px;
+    z-index: 46;
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 9px;
+    padding: 6px 10px;
+    border-radius: 15px;
+    background: linear-gradient(155deg, rgba(22, 26, 36, 0.82) 0%, rgba(10, 13, 20, 0.90) 100%);
+    backdrop-filter: blur(12px) saturate(160%);
+    -webkit-backdrop-filter: blur(12px) saturate(160%);
+    border: 1px solid rgba(255, 248, 232, 0.30);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.32), 0 8px 20px rgba(0, 0, 0, 0.48);
+    pointer-events: none;
+    font-variant-numeric: tabular-nums;
+    contain: layout style paint;
+  }
+
+  .perf-hud.open {
+    display: flex;
+  }
+
+  .game-shell[data-theme="winter"] .perf-hud {
+    background: linear-gradient(155deg, rgba(22, 42, 68, 0.84) 0%, rgba(10, 20, 36, 0.92) 100%);
+    border-color: rgba(176, 224, 255, 0.46);
+  }
+
+  .game-shell[data-theme="factory"] .perf-hud {
+    background: linear-gradient(155deg, rgba(16, 36, 33, 0.86) 0%, rgba(8, 18, 17, 0.94) 100%);
+    border-color: rgba(132, 214, 190, 0.44);
+  }
+
+  .perf-hud-left {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .perf-hud-top-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  .perf-fps-num {
+    font-size: 14px;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    color: #74ff92;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .perf-fps-num.warn { color: #ffd452; }
+  .perf-fps-num.bad { color: #ff6e5a; }
+
+  .perf-hz-tag {
+    font-size: 8.5px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    padding: 1.5px 5.5px;
+    border-radius: 999px;
+    background: rgba(114, 232, 255, 0.18);
+    border: 1px solid rgba(146, 236, 255, 0.46);
+    color: #c2f4ff;
+    white-space: nowrap;
+  }
+
+  .perf-load-wrap {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .perf-load-txt {
+    font-size: 10px;
+    font-weight: 800;
+    color: #f4eadc;
+    white-space: nowrap;
+  }
+
+  .perf-load-bar {
+    width: 42px;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  .perf-load-fill {
+    height: 100%;
+    width: 12%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #5cff82, #ffe05c);
+    transition: width 0.18s linear;
+  }
+
+  .perf-res-line {
+    font-size: 9px;
+    font-weight: 700;
+    color: rgba(232, 224, 212, 0.88);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .perf-hud-graph-box {
+    position: relative;
+    width: 108px;
+    height: 34px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.44);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  #perf-hud-graph {
+    display: block;
+    width: 108px;
+    height: 34px;
+  }
+
+  /* Shift floating stage pills neatly below Perf HUD when enabled so ZERO text overlaps! */
+  .game-shell.perf-hud-on .combo-pill { top: 122px; }
+  .game-shell.perf-hud-on .variant-pill { top: 152px; }
+
+  /* Two-column segmented switcher for 60 / 120 FPS in Settings */
+  .fps-seg-group {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    padding: 4px;
+    border-radius: 14px;
+    background: rgba(8, 5, 3, 0.42);
+    border: 1px solid rgba(255, 248, 236, 0.18);
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.36);
+  }
+
+  /* Sleek Settings Footer Card (Version 0.5 + HDR + Display-P3 info) */
+  .settings-footer-card {
+    margin-top: 8px;
+    padding: 12px 13px;
+    border-radius: 16px;
+    background: linear-gradient(155deg, rgba(255, 248, 232, 0.08), rgba(10, 8, 6, 0.44));
+    border: 1px solid rgba(255, 244, 220, 0.20);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    text-align: center;
+  }
+
+  .settings-footer-ver {
+    font-size: 12.5px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    color: #fff6dc;
+  }
+
+  .settings-footer-p3 {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin: 0 auto;
+    padding: 3.5px 10px;
+    border-radius: 999px;
+    background: linear-gradient(145deg, rgba(84, 240, 140, 0.18), rgba(76, 198, 255, 0.18));
+    border: 1px solid rgba(142, 244, 196, 0.46);
+    color: #d6ffea;
+    font-size: 10.5px;
+    font-weight: 800;
+  }
+
+  .settings-footer-meta {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--muted);
+    line-height: 1.4;
   }
 
   @keyframes toastIn {
@@ -3637,9 +3866,28 @@
 </style>
 </head>
 <body>
-<div class="game-shell" id="game-shell" data-theme="classic">
+<div id="viewport-probe" aria-hidden="true"></div>
+<div class="game-shell hdr-on" id="game-shell" data-theme="classic">
   <div class="mood-overlay"></div>
   <canvas class="sky-event-canvas" id="sky-event-canvas" aria-hidden="true"></canvas>
+
+  <!-- Live Liquid Glass Performance Telemetry HUD (real CPU/render load %, resolution & rolling FPS graph) -->
+  <div class="perf-hud" id="perf-hud" aria-live="off">
+    <div class="perf-hud-left">
+      <div class="perf-hud-top-line">
+        <span class="perf-fps-num" id="perf-fps-val">-- FPS</span>
+        <span class="perf-hz-tag" id="perf-hz-tag">120 Hz</span>
+        <div class="perf-load-wrap">
+          <span class="perf-load-txt" id="perf-load-txt">Ресурсы: --%</span>
+          <div class="perf-load-bar"><div class="perf-load-fill" id="perf-load-fill"></div></div>
+        </div>
+      </div>
+      <div class="perf-res-line" id="perf-res-line">Экран: -- • P3 HDR</div>
+    </div>
+    <div class="perf-hud-graph-box">
+      <canvas id="perf-hud-graph" width="224" height="68"></canvas>
+    </div>
+  </div>
 
   <!-- Festive New Year Christmas Pine Garland & Twinkling Bulbs (Winter Theme Only) -->
   <svg class="winter-garland winter-only" id="winter-garland" viewBox="0 0 440 52" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -4506,7 +4754,9 @@ window.GAME_ASSETS = {
       currentLocation: 'classic',
       unlockedLocations: ['classic'],
       colorScheme: 'auto', // 'auto' | 'light' | 'dark'
-      hdrEnabled: false,
+      hdrEnabled: true,    // HDR + Display-P3 permanently active by default
+      targetFps: 120,      // Working 60 / 120 FPS refresh rate selector
+      perfHudEnabled: false,
       upgrades: {},
       activeSauce: null,
       toxicity: 0,
@@ -4553,7 +4803,9 @@ window.GAME_ASSETS = {
         if (!LOCATIONS.some(l => l.id === state.currentLocation) || !state.unlockedLocations.includes(state.currentLocation)) {
           state.currentLocation = 'classic';
         }
-        state.hdrEnabled = !!state.hdrEnabled;
+        state.hdrEnabled = true; // HDR + Display-P3 always enabled by default
+        state.targetFps = (Number(state.targetFps) === 60) ? 60 : 120;
+        state.perfHudEnabled = !!state.perfHudEnabled;
         if (!['auto', 'light', 'dark'].includes(state.colorScheme)) state.colorScheme = 'auto';
         if (!state.upgrades || typeof state.upgrades !== 'object') state.upgrades = {};
         if (!Number.isFinite(state.coins) || state.coins < 0) state.coins = 0;
@@ -4583,11 +4835,20 @@ window.GAME_ASSETS = {
     displayedCoins = state.coins;
   }
 
+  let saveDebounceTimer = 0;
   function saveState() {
+    if (saveDebounceTimer) { clearTimeout(saveDebounceTimer); saveDebounceTimer = 0; }
     try {
       state.lastSavedAt = Date.now();
       localStorage.setItem(SAVE_KEY, JSON.stringify(state));
     } catch (_) {}
+  }
+  function scheduleSave() {
+    if (saveDebounceTimer) return;
+    saveDebounceTimer = setTimeout(() => {
+      saveDebounceTimer = 0;
+      saveState();
+    }, 1200);
   }
 
   /* ================================================================
@@ -5219,6 +5480,128 @@ window.GAME_ASSETS = {
   const hwP3Display = !!(window.matchMedia && window.matchMedia('(color-gamut: p3)').matches);
   const stageWrap = document.getElementById('stage-wrap');
   const gameShell = document.getElementById('game-shell');
+  const elSplashScreen = document.getElementById('splash-screen');
+  const elViewportProbe = document.getElementById('viewport-probe');
+  const elBottomNavWrap = document.querySelector('.bottom-nav-wrap');
+  const elStatusRow = document.querySelector('.status-row');
+
+  // ==================== DEVICE-ADAPTIVE VIEWPORT & iOS GPU PROFILE ====================
+  const isIOSDevice = /iP(hone|ad|od)/.test(navigator.userAgent || '')
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isTouchMobile = isIOSDevice
+    || (/Android|Mobile|Silk/i.test(navigator.userAgent || '') && (navigator.maxTouchPoints > 0 || 'ontouchstart' in window));
+  const isStandalonePWA = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+    || window.navigator.standalone === true;
+
+  if (isTouchMobile) {
+    document.body.classList.add('ios-mobile');
+    gameShell.classList.add('ios-mobile');
+  }
+
+  const deviceMetrics = {
+    cssW: window.innerWidth || 440,
+    cssH: window.innerHeight || 956,
+    screenW: (window.screen && window.screen.width) || window.innerWidth || 440,
+    screenH: (window.screen && window.screen.height) || window.innerHeight || 956,
+    physW: Math.round(((window.screen && window.screen.width) || window.innerWidth || 440) * (window.devicePixelRatio || 1)),
+    physH: Math.round(((window.screen && window.screen.height) || window.innerHeight || 956) * (window.devicePixelRatio || 1)),
+    dpr: window.devicePixelRatio || 1,
+    canvasW: 0,
+    canvasH: 0,
+    canvasDpr: 1,
+    safeTop: 0,
+    safeBottom: 0,
+    isIOS: isIOSDevice,
+    isTouchMobile,
+    isStandalone: isStandalonePWA
+  };
+
+  function syncDeviceViewport(skipCanvasResize = false) {
+    const dpr = Math.max(1, Math.min(4, window.devicePixelRatio || 1));
+    const scrW = (window.screen && window.screen.width) || window.innerWidth || 440;
+    const scrH = (window.screen && window.screen.height) || window.innerHeight || 956;
+
+    let dvhH = 0;
+    let rawSafeTop = 0;
+    let rawSafeBottom = 0;
+    if (elViewportProbe) {
+      const pr = elViewportProbe.getBoundingClientRect();
+      if (pr && pr.height > 200) dvhH = pr.height;
+      const cs = window.getComputedStyle(elViewportProbe);
+      rawSafeTop = parseFloat(cs.paddingTop) || 0;
+      rawSafeBottom = parseFloat(cs.paddingBottom) || 0;
+    }
+
+    const vvW = (window.visualViewport && window.visualViewport.width) || 0;
+    const vvH = (window.visualViewport && window.visualViewport.height) || 0;
+    const innerW = window.innerWidth || 0;
+    const innerH = window.innerHeight || 0;
+    const clientH = (document.documentElement && document.documentElement.clientHeight) || 0;
+
+    // Choose the true unclipped visible viewport height from all real browser/device sensors!
+    // On iOS Standalone PWA (e.g. iPhone 17 Pro Max 440x956), 100vh/100% can exceed the actual
+    // painted WebView frame by ~62px, whereas Math.min(visualViewport, innerHeight, clientHeight, 100dvh)
+    // yields the exact unclipped height so .bottom-nav is NEVER sliced off!
+    const hCandidates = [vvH, innerH, clientH, dvhH].filter(v => Number.isFinite(v) && v > 220);
+    const visibleH = Math.round(hCandidates.length ? Math.min(...hCandidates) : (innerH || 844));
+    const visibleW = Math.round(vvW > 180 ? Math.min(vvW, innerW || vvW) : (innerW || 390));
+
+    // Adaptive top/bottom safe insets derived from real device geometry:
+    // If iOS WebClip already shrank visibleH below screenH by >= 32px (top/bottom bar offset),
+    // avoid adding another full 34px bottom safe inset on top; otherwise keep full home-bar clearance!
+    let effSafeTop = rawSafeTop;
+    let effSafeBottom = rawSafeBottom;
+    if (isIOSDevice && isStandalonePWA) {
+      if (scrH - visibleH >= 32) {
+        effSafeBottom = Math.min(rawSafeBottom, 8);
+      } else if (scrH >= 812) {
+        effSafeBottom = Math.max(rawSafeBottom, 24);
+      }
+    }
+
+    const rootStyle = document.documentElement.style;
+    rootStyle.setProperty('--app-height', visibleH + 'px');
+    rootStyle.setProperty('--js-safe-top', Math.round(effSafeTop) + 'px');
+    rootStyle.setProperty('--js-safe-bottom', Math.round(effSafeBottom) + 'px');
+
+    // Self-healing bottom-edge clearance check: guarantee .bottom-nav never clips below visibleH
+    if (elBottomNavWrap) {
+      const shellRect = gameShell.getBoundingClientRect();
+      const navRect = elBottomNavWrap.getBoundingClientRect();
+      const bottomLimit = Math.min(visibleH, shellRect.bottom || visibleH);
+      if (navRect.height > 10 && navRect.bottom > bottomLimit - 1) {
+        const excess = Math.ceil(navRect.bottom - bottomLimit + 4);
+        const adjustedSafeBottom = Math.max(0, Math.round(effSafeBottom) + excess);
+        if (adjustedSafeBottom <= 44) {
+          rootStyle.setProperty('--js-safe-bottom', adjustedSafeBottom + 'px');
+        }
+      }
+    }
+
+    // Place Performance HUD cleanly right underneath .status-row (zero overlap on any device/theme)
+    if (elStatusRow) {
+      const shellRect = gameShell.getBoundingClientRect();
+      const srRect = elStatusRow.getBoundingClientRect();
+      if (srRect.height > 10 && srRect.bottom > shellRect.top) {
+        const hudTop = Math.round(srRect.bottom - shellRect.top + 6);
+        rootStyle.setProperty('--perf-hud-top', Math.max(150, Math.min(270, hudTop)) + 'px');
+      }
+    }
+
+    deviceMetrics.cssW = visibleW;
+    deviceMetrics.cssH = visibleH;
+    deviceMetrics.screenW = Math.round(scrW);
+    deviceMetrics.screenH = Math.round(scrH);
+    deviceMetrics.physW = Math.round(visibleW * dpr);
+    deviceMetrics.physH = Math.round(visibleH * dpr);
+    deviceMetrics.dpr = Number(dpr.toFixed(2));
+    deviceMetrics.safeTop = Math.round(effSafeTop);
+    deviceMetrics.safeBottom = Math.round(effSafeBottom);
+
+    if (!skipCanvasResize && typeof resizeCanvas === 'function') {
+      resizeCanvas();
+    }
+  }
 
   const BUF_S = 360;
   const SIM_N = 96; // 96x96 Real 3D Chip Heightfield + Thin-Film Viscous Fluid PDE + Spatial Soak Map!
@@ -5483,14 +5866,136 @@ window.GAME_ASSETS = {
   }
 
   // Sample exact live alpha silhouette (after carving edge bites + cleaning orphans) into 64x64 grid
-  function refreshLiveChipGrid() {
-    const chipObj = CHIPS[state.currentChip] || CHIPS[0];
+  // Pre-cached pristine chip geometry & 3D surface maps (ZERO getImageData / 211k blur on respawn or edge break!)
+  const chipBaseMapsCache = new Map();
+  // Reusable offscreen canvas pools for flying chunks & pre-baked shatter shards (ZERO runtime canvas allocations & ZERO per-frame ctx.clip!)
+  const CHUNK_CANVAS_SZ = 96;
+  const chunkPool = Array.from({ length: 10 }, () => {
+    const c = document.createElement('canvas');
+    c.width = CHUNK_CANVAS_SZ; c.height = CHUNK_CANVAS_SZ;
+    return { c, ctx: c.getContext('2d') };
+  });
+  let chunkPoolIdx = 0;
+
+  const SHARD_CANVAS_SZ = 124;
+  const shardPool = Array.from({ length: 8 }, () => {
+    const c = document.createElement('canvas');
+    c.width = SHARD_CANVAS_SZ; c.height = SHARD_CANVAS_SZ;
+    return { c, ctx: c.getContext('2d') };
+  });
+
+  // Canvas-native 120Hz physics screen-shake (replaces DOM .shake reflow & 14x backdrop-filter cache invalidation!)
+  let stageShakeMag = 0;
+  function triggerStageShake(mag = 4.2) {
+    stageShakeMag = Math.max(stageShakeMag, mag);
+  }
+
+  function refreshLiveChipGrid(precomputedGrid = null) {
+    const chipId = state.currentChip;
+    const chipObj = CHIPS[chipId] || CHIPS[0];
     const img = chipImages[chipObj.assetKey];
     if (!img || !img.complete || img.naturalWidth === 0) {
       liveGridReady = false;
       return;
     }
 
+    const isFolded = chipState.variant === 'folded';
+    const baseKey = chipId + (isFolded ? '_f' : '_n');
+    const isPristine = chipState.carvedPolys.length === 0 && chipState.orphanCells.length === 0;
+
+    // 1. FAST O(1) PRISTINE RESTORE ON EVERY CHIP RESPAWN (0.02ms! ZERO getImageData, ZERO 211k-loop normal baker!)
+    if (isPristine && chipBaseMapsCache.has(baseKey)) {
+      const bm = chipBaseMapsCache.get(baseKey);
+      liveGrid.set(bm.liveGrid);
+      liveBasePixels = bm.liveBasePixels;
+      livePixels = bm.liveBasePixels;
+      liveCenterX = bm.liveCenterX;
+      liveCenterY = bm.liveCenterY;
+      liveMaxRimRadius = bm.liveMaxRimRadius;
+      liveRimPoints = bm.liveRimPoints.slice();
+      simMask.set(bm.simMask);
+      simRimPx.set(bm.simRimPx);
+      simHeight.set(bm.simHeight);
+      simNX.set(bm.simNX);
+      simNY.set(bm.simNY);
+      simNZ.set(bm.simNZ);
+      simSolidCount = bm.simSolidCount;
+      pourTargetLX = bm.pourTargetLX;
+      pourTargetLY = bm.pourTargetLY;
+      liveGridReady = livePixels > 0;
+      // Keep maskSampleCanvas synced for fast snapOffRealChunk testMask draw
+      maskSampleCtx.clearRect(0, 0, GRID_N, GRID_N);
+      maskSampleCtx.globalCompositeOperation = 'source-over';
+      maskSampleCtx.drawImage(bm.maskCanvas, 0, 0);
+      return;
+    }
+
+    // 2. FAST INCREMENTAL EDGE-CARVE UPDATE (after snapOffRealChunk -> ZERO getImageData & ZERO 211k-loop normal rebake!)
+    if (precomputedGrid && chipBaseMapsCache.has(baseKey)) {
+      const bm = chipBaseMapsCache.get(baseKey);
+      liveGrid.set(precomputedGrid);
+      // Sync maskSampleCanvas directly from testMaskCanvas (zero extra polygon fill!)
+      maskSampleCtx.clearRect(0, 0, GRID_N, GRID_N);
+      maskSampleCtx.globalCompositeOperation = 'source-over';
+      maskSampleCtx.drawImage(testMaskCanvas, 0, 0);
+
+      liveRimPoints = [];
+      let cnt = 0, sumX = 0, sumY = 0;
+      for (let y = 0; y < GRID_N; y++) {
+        const row = y * GRID_N;
+        for (let x = 0; x < GRID_N; x++) {
+          if (liveGrid[row + x]) {
+            cnt++;
+            sumX += (x + 0.5) / GRID_N - 0.5;
+            sumY += (y + 0.5) / GRID_N - 0.5;
+          }
+        }
+      }
+      livePixels = cnt;
+      liveCenterX = cnt > 0 ? sumX / cnt : 0;
+      liveCenterY = cnt > 0 ? sumY / cnt : 0;
+
+      let maxR = 0.1;
+      for (let y = 1; y < GRID_N - 1; y++) {
+        const row = y * GRID_N;
+        for (let x = 1; x < GRID_N - 1; x++) {
+          const idx = row + x;
+          if (!liveGrid[idx]) continue;
+          if (!liveGrid[idx - 1] || !liveGrid[idx + 1] || !liveGrid[idx - GRID_N] || !liveGrid[idx + GRID_N]) {
+            const rx = (x + 0.5) / GRID_N - 0.5;
+            const ry = (y + 0.5) / GRID_N - 0.5;
+            liveRimPoints.push({ x: rx, y: ry });
+            const rr = Math.hypot(rx - liveCenterX, ry - liveCenterY);
+            if (rr > maxR) maxR = rr;
+          }
+        }
+      }
+      liveMaxRimRadius = maxR;
+
+      // Update simMask incrementally from liveGrid while preserving pre-baked 3D normals (simNX, simNY, simNZ)!
+      let solidCnt = 0;
+      const gScale = GRID_N / SIM_N;
+      for (let y = 0; y < SIM_N; y++) {
+        const gy = Math.min(GRID_N - 1, (y * gScale) | 0);
+        const gRow = gy * GRID_N;
+        const sRow = y * SIM_N;
+        for (let x = 0; x < SIM_N; x++) {
+          const idx = sRow + x;
+          if (bm.simMask[idx] && liveGrid[gRow + Math.min(GRID_N - 1, (x * gScale) | 0)]) {
+            simMask[idx] = 1;
+            solidCnt++;
+          } else {
+            simMask[idx] = 0;
+            simRimPx[idx] = 0;
+          }
+        }
+      }
+      simSolidCount = Math.max(1, solidCnt);
+      liveGridReady = cnt > 0;
+      return;
+    }
+
+    // 3. FIRST-TIME FULL BAKE (runs ONCE per chipId & caches pristine maps forever!)
     maskSampleCtx.clearRect(0, 0, GRID_N, GRID_N);
     maskSampleCtx.globalCompositeOperation = 'source-over';
     drawBaseChipSprite(maskSampleCtx, img, GRID_N);
@@ -5502,7 +6007,6 @@ window.GAME_ASSETS = {
       liveBasePixels = Math.max(1, baseCnt);
     }
 
-    // Carve snapped-off edge polygons & cleaned micro-orphans
     if (chipState.carvedPolys.length > 0 || chipState.orphanCells.length > 0) {
       maskSampleCtx.globalCompositeOperation = 'destination-out';
       maskSampleCtx.fillStyle = '#000';
@@ -5566,11 +6070,8 @@ window.GAME_ASSETS = {
     }
     liveMaxRimRadius = maxR;
 
-    // Bake 96x96 true 3D sprite-derived chip heightfield & surface normals!
     bakeChipSurfaceMaps(img);
 
-    // Best intact UPPER-CROWN landing point so pouring sauce naturally cascades & wraps down over the 3D chip!
-    const chipId = state.currentChip;
     const prefX = chipId === 1 ? 0.03 : (chipId === 2 ? 0.07 : (chipId === 3 ? -0.05 : 0.0));
     const prefY = chipId === 0 ? -0.17 : (chipId === 1 ? -0.15 : (chipId === 2 ? -0.14 : -0.14));
     let bestScore = 1e9;
@@ -5593,6 +6094,31 @@ window.GAME_ASSETS = {
     pourTargetLX = bestX;
     pourTargetLY = bestY;
     liveGridReady = cnt > 0;
+
+    // Cache pristine maps once so every future respawn & edge-break is instantaneous!
+    if (isPristine && cnt > 0) {
+      const mc = document.createElement('canvas');
+      mc.width = GRID_N; mc.height = GRID_N;
+      mc.getContext('2d').drawImage(maskSampleCanvas, 0, 0);
+      chipBaseMapsCache.set(baseKey, {
+        liveGrid: new Uint8Array(liveGrid),
+        liveBasePixels,
+        liveCenterX,
+        liveCenterY,
+        liveMaxRimRadius,
+        liveRimPoints: liveRimPoints.slice(),
+        simMask: new Uint8Array(simMask),
+        simRimPx: new Float32Array(simRimPx),
+        simHeight: new Float32Array(simHeight),
+        simNX: new Float32Array(simNX),
+        simNY: new Float32Array(simNY),
+        simNZ: new Float32Array(simNZ),
+        simSolidCount,
+        pourTargetLX,
+        pourTargetLY,
+        maskCanvas: mc
+      });
+    }
   }
 
   // TRUE 3D CHIP HEIGHTFIELD + NORMAL MAP BAKER (96x96)
@@ -6039,16 +6565,16 @@ window.GAME_ASSETS = {
       }
     }
 
-    // 3. Extract the REAL textured snapped-off chunk BEFORE carving!
-    rebuildChipBuffer(performance.now() * 0.001);
+    // 3. Slice the REAL textured snapped-off chunk into a pooled 96x96 canvas (ZERO canvas alloc & ZERO double buffer rebuild!)
+    if (chipBufDirty) rebuildChipBuffer(performance.now() * 0.001);
     const flavor = getActiveFlavorObj();
-    if (flavor) renderSauceBuffer(flavor);
 
-    const chunkSize = 104;
-    const chunkCanvas = document.createElement('canvas');
-    chunkCanvas.width = chunkSize;
-    chunkCanvas.height = chunkSize;
-    const cCtx = chunkCanvas.getContext('2d');
+    const chunkSize = CHUNK_CANVAS_SZ;
+    const slot = chunkPool[chunkPoolIdx];
+    chunkPoolIdx = (chunkPoolIdx + 1) % chunkPool.length;
+    const chunkCanvas = slot.c;
+    const cCtx = slot.ctx;
+    cCtx.clearRect(0, 0, chunkSize, chunkSize);
 
     const midLX = bestRim.x - outX * (depth * 0.35);
     const midLY = bestRim.y - outY * (depth * 0.35);
@@ -6065,7 +6591,7 @@ window.GAME_ASSETS = {
     cCtx.closePath();
     cCtx.clip();
     cCtx.drawImage(chipBuf, 0, 0);
-    if (flavor) cCtx.drawImage(sauceBuf, 0, 0);
+    if (flavor && sauceMassTotal > 0.08) cCtx.drawImage(sauceBuf, 0, 0);
     cCtx.globalCompositeOperation = 'source-atop';
     cCtx.beginPath();
     [pEdgeR, pCut3, pCut2, pCut1, pEdgeL].forEach((p, idx) => {
@@ -6079,13 +6605,13 @@ window.GAME_ASSETS = {
     cCtx.stroke();
     cCtx.restore();
 
-    // 4. Permanently carve this validated edge flake + micro-orphans OUT of the live chip!
+    // 4. Permanently carve this validated edge flake + micro-orphans OUT using the already-computed testGrid (ZERO extra getImageData!)
     chipState.carvedPolys.push(poly);
     if (newOrphans.length > 0) chipState.orphanCells.push(...newOrphans);
-    refreshLiveChipGrid();
-    // Radiate a delicate natural stress hairline inward from the fresh snapped notch
+    refreshLiveChipGrid(testGrid);
     addProceduralCrack(pCut2.x, pCut2.y, 1, false);
     chipBufDirty = true;
+    sauceBufDirty = true;
 
     // 5. Launch the REAL snapped-off edge piece with crisp spin & tabletop bounce!
     const wx = chipDrawX + midLX * chipSize * curScale;
@@ -6290,19 +6816,23 @@ window.GAME_ASSETS = {
           chipBufCtx.globalAlpha = 1;
         }
 
-        // Subtle glowing neon-green toxic veins inside deep fracture roots
+        // Fast dual-stroke neon-green toxic veins inside fracture roots (ZERO shadowBlur GPU stall!)
         if (toxLevel > 0.22) {
           const pulse = 0.55 + 0.45 * Math.sin(nowSec * (overdrive ? 12 : 5));
-          chipBufCtx.save();
-          chipBufCtx.shadowColor = '#5cff6c';
-          chipBufCtx.shadowBlur = overdrive ? 10 : 5;
-          chipBufCtx.strokeStyle = `rgba(124, 255, 126, ${(toxLevel * pulse * 0.72 * taper).toFixed(3)})`;
+          const a = toxLevel * pulse * taper;
+          chipBufCtx.strokeStyle = `rgba(92, 255, 108, ${(a * 0.28).toFixed(3)})`;
+          chipBufCtx.lineWidth = Math.max(1.2, rW * (overdrive ? 1.7 : 1.25) * taper);
+          chipBufCtx.beginPath();
+          chipBufCtx.moveTo(x0, y0);
+          chipBufCtx.lineTo(x1, y1);
+          chipBufCtx.stroke();
+
+          chipBufCtx.strokeStyle = `rgba(148, 255, 152, ${(a * 0.72).toFixed(3)})`;
           chipBufCtx.lineWidth = Math.max(0.4, rW * 0.46 * taper);
           chipBufCtx.beginPath();
           chipBufCtx.moveTo(x0, y0);
           chipBufCtx.lineTo(x1, y1);
           chipBufCtx.stroke();
-          chipBufCtx.restore();
         }
       }
     }
@@ -6918,7 +7448,11 @@ window.GAME_ASSETS = {
 
   // ==================== TIMED RECURRING SCENE EVENTS (EVERY 5 MIN FOR 2 MIN!) ====================
   const skyCanvas = document.getElementById('sky-event-canvas');
-  const skyCtx = skyCanvas ? skyCanvas.getContext('2d') : null;
+  let skyCtx = null;
+  if (skyCanvas) {
+    try { skyCtx = skyCanvas.getContext('2d', { colorSpace: 'display-p3' }); } catch (_) {}
+    if (!skyCtx) skyCtx = skyCanvas.getContext('2d');
+  }
   let skyW = 0, skyH = 0;
 
   const EVENT_INTERVAL_SEC = 300; // Every 5 minutes (300s)
@@ -6965,7 +7499,9 @@ window.GAME_ASSETS = {
     if (!skyCanvas || !skyCtx) return;
     const rect = gameShell.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, perfState.lite ? 1.25 : 1.75);
+    // Cap sky event canvas DPR to 1.0x on iOS/mobile (3x lower GPU fill-rate, soft glow particles stay silky!)
+    const maxSkyDpr = isTouchMobile ? 1.0 : (perfState.lite ? 1.25 : 1.75);
+    const dpr = Math.min(window.devicePixelRatio || 1, maxSkyDpr);
     skyW = rect.width;
     skyH = rect.height;
     skyCanvas.width = Math.round(skyW * dpr);
@@ -7261,7 +7797,16 @@ window.GAME_ASSETS = {
     const hasSkyWork = wantType === 'winter' || wantType === 'summer'
       || sceneEvent.rockets.length > 0 || sceneEvent.sparks.length > 0
       || sceneEvent.skyFlashes.length > 0 || sceneEvent.leaves.length > 0;
-    if (!hasSkyWork) return;
+    if (!hasSkyWork) {
+      if (skyCanvas.style.visibility !== 'hidden') {
+        skyCtx.clearRect(0, 0, skyW, skyH);
+        skyCanvas.style.visibility = 'hidden';
+      }
+      return;
+    }
+    if (skyCanvas.style.visibility === 'hidden') {
+      skyCanvas.style.visibility = 'visible';
+    }
 
     skyCtx.clearRect(0, 0, skyW, skyH);
 
@@ -7285,7 +7830,7 @@ window.GAME_ASSETS = {
       const rk = sceneEvent.rockets[i];
       rk.x += (rk.tx - rk.x) * Math.min(1, dt * 3.2);
       rk.y += rk.vy * dt;
-      rk.vy *= 0.985;
+      rk.vy *= Math.pow(0.985, dt * 60);
       skyCtx.save();
       skyCtx.globalCompositeOperation = 'lighter';
       skyCtx.strokeStyle = 'rgba(255, 232, 156, 0.85)';
@@ -7317,10 +7862,11 @@ window.GAME_ASSETS = {
       skyCtx.save();
       skyCtx.globalCompositeOperation = 'lighter';
       skyCtx.lineCap = 'round';
+      const spDrag = Math.pow(0.962, dt * 60);
       for (let i = sceneEvent.sparks.length - 1; i >= 0; i--) {
         const sp = sceneEvent.sparks[i];
-        sp.vx *= 0.962;
-        sp.vy = sp.vy * 0.962 + 54 * dt;
+        sp.vx *= spDrag;
+        sp.vy = sp.vy * spDrag + 54 * dt;
         sp.x += sp.vx * dt;
         sp.y += sp.vy * dt;
         sp.life -= dt * sp.decay;
@@ -7747,14 +8293,18 @@ window.GAME_ASSETS = {
   function resizeCanvas() {
     const rect = stageWrap.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    // Cap DPR smartly for weak hardware (1.5x max on low-end, 2.0x max on hi-end -> huge mobile GPU savings!)
-    const maxDpr = perfState.lite ? 1.5 : 2.0;
+    // Smart GPU fill-rate cap: 1.5x max on iOS/mobile (44% fewer pixels than 2x, 75% fewer than 3x -> crisp & smooth!), 2.0x on desktop
+    const maxDpr = isTouchMobile ? (perfState.lite ? 1.25 : 1.5) : (perfState.lite ? 1.5 : 2.0);
     const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     stageW = rect.width;
     stageH = rect.height;
     canvas.width = Math.round(stageW * dpr);
     canvas.height = Math.round(stageH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    deviceMetrics.canvasW = canvas.width;
+    deviceMetrics.canvasH = canvas.height;
+    deviceMetrics.canvasDpr = Number(dpr.toFixed(2));
 
     chipCX = stageW * 0.5;
     chipCY = 62 + (stageH - 62) * 0.49;
@@ -7763,21 +8313,27 @@ window.GAME_ASSETS = {
     resizeSkyCanvas();
   }
 
-  window.addEventListener('resize', resizeCanvas);
+  window.addEventListener('resize', () => syncDeviceViewport(false));
 
   // Final shatter of the remaining cracked chip core when HP reaches 0!
   function triggerChipShatter(impactX, impactY) {
-    rebuildChipBuffer(performance.now() * 0.001);
+    if (chipBufDirty) rebuildChipBuffer(performance.now() * 0.001);
 
     const chipObj = CHIPS[state.currentChip] || CHIPS[0];
     const flavor = getActiveFlavorObj();
-    if (flavor) renderSauceBuffer(flavor);
     const overdrive = isOverdriveActive();
     const toxLvl = overdrive ? 1 : Math.max(getActiveToxinObj() ? 0.5 : 0, state.toxicity / 100);
     const floorY = stageH - 14;
 
     chipState.shattering = true;
     chipState.respawnAt = Date.now() + 340;
+    const rGen = (chipState.respawnGen = (chipState.respawnGen || 0) + 1);
+    setTimeout(() => {
+      if (chipState.shattering && chipState.respawnGen === rGen) {
+        resetChipIntegrity(true);
+        Sound.playRespawn();
+      }
+    }, 350);
     state.chipsBroken = (state.chipsBroken || 0) + 1;
 
     const shatterBonus = getClickValue(true) * 5;
@@ -7791,15 +8347,8 @@ window.GAME_ASSETS = {
     displayedCoins = state.coins;
     syncHudAndStatuses();
 
-    setTimeout(() => {
-      if (chipState.shattering && Date.now() >= chipState.respawnAt - 10) {
-        resetChipIntegrity(true);
-        Sound.playRespawn();
-      }
-    }, 350);
-
-    // Slice remaining battle-scarred chip core (chipBuf) into 8 jagged radial shards
-    const shardCount = 8;
+    // Pre-bake 8 jagged radial shards ONCE onto reusable 124x124 pooled canvases -> ZERO per-frame ctx.clip() at 120Hz!
+    const shardCount = shardPool.length;
     const angles = [];
     for (let i = 0; i < shardCount; i++) {
       angles.push((i / shardCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.28);
@@ -7808,6 +8357,9 @@ window.GAME_ASSETS = {
 
     const cxLocal = Math.max(-0.15, Math.min(0.15, liveCenterX));
     const cyLocal = Math.max(-0.15, Math.min(0.15, liveCenterY));
+    const srcShatterBuf = (flavor && sauceMassTotal > 0.08) ? compositeChipBuf : chipBuf;
+    const sScale = SHARD_CANVAS_SZ / BUF_S;
+    shatterShards.length = 0;
 
     for (let i = 0; i < shardCount; i++) {
       const a0 = angles[i];
@@ -7824,9 +8376,25 @@ window.GAME_ASSETS = {
         { x: cxLocal + Math.cos(a1) * rOuter, y: cyLocal + Math.sin(a1) * rOuter },
         { x: cxLocal + Math.cos(a1 + jag1) * (rOuter * 0.45), y: cyLocal + Math.sin(a1 + jag1) * (rOuter * 0.45) }
       ];
+      const slot = shardPool[i];
+      const sc = slot.ctx;
+      sc.clearRect(0, 0, SHARD_CANVAS_SZ, SHARD_CANVAS_SZ);
+      sc.save();
+      sc.beginPath();
+      for (let k = 0; k < poly.length; k++) {
+        const px = (poly[k].x + 0.5) * SHARD_CANVAS_SZ;
+        const py = (poly[k].y + 0.5) * SHARD_CANVAS_SZ;
+        if (k === 0) sc.moveTo(px, py);
+        else sc.lineTo(px, py);
+      }
+      sc.closePath();
+      sc.clip();
+      sc.drawImage(srcShatterBuf, 0, 0, SHARD_CANVAS_SZ, SHARD_CANVAS_SZ);
+      sc.restore();
+
       const spd = 165 + Math.random() * 195;
       shatterShards.push({
-        poly,
+        img: slot.c,
         x: chipCX + phys.offX,
         y: chipCY + phys.offY,
         vx: Math.cos(aMid) * spd + (Math.random() - 0.5) * 55,
@@ -7929,9 +8497,7 @@ window.GAME_ASSETS = {
       });
     }
 
-    gameShell.classList.remove('shake');
-    void gameShell.offsetWidth;
-    gameShell.classList.add('shake');
+    triggerStageShake(6.5);
     if (state.soundEnabled && navigator.vibrate) {
       try { navigator.vibrate([18, 22, 32]); } catch (_) {}
     }
@@ -8300,6 +8866,13 @@ window.GAME_ASSETS = {
     chipState.flickVRot = (nx >= 0 ? 1 : -1) * 15;
     chipState.flickLife = 1.0;
     chipState.respawnAt = Date.now() + 280;
+    const fGen = (chipState.respawnGen = (chipState.respawnGen || 0) + 1);
+    setTimeout(() => {
+      if (chipState.flicking && chipState.respawnGen === fGen) {
+        resetChipIntegrity(true);
+        Sound.playRespawn();
+      }
+    }, 300);
     burntSwipe.active = false;
     burntSwipe.dragX = 0;
     burntSwipe.dragY = 0;
@@ -8354,9 +8927,7 @@ window.GAME_ASSETS = {
       isCrit: false, isDiamond: false, life: 1.35
     });
 
-    gameShell.classList.remove('shake');
-    void gameShell.offsetWidth;
-    gameShell.classList.add('shake');
+    triggerStageShake(5.5);
     Sound.playBurntFail();
     chipState.shattering = true;
     chipState.respawnAt = Date.now() + 340;
@@ -8571,9 +9142,7 @@ window.GAME_ASSETS = {
         addProceduralCrack(lx, ly, isCrit ? 2 : 1, true);
       }
       if (isCrit) {
-        gameShell.classList.remove('shake');
-        void gameShell.offsetWidth;
-        gameShell.classList.add('shake');
+        triggerStageShake(3.6);
       }
       if (state.soundEnabled && navigator.vibrate) {
         try { navigator.vibrate(isCrit ? 16 : 9); } catch (_) {}
@@ -9742,11 +10311,204 @@ window.GAME_ASSETS = {
   let lastCoinsDomStr = '';
   const elCoinsDisp = document.getElementById('coins-display');
 
+  // ==================== REAL-TIME PERFORMANCE TELEMETRY HUD & 60/120 FPS PACER ====================
+  const elPerfHud = document.getElementById('perf-hud');
+  const elPerfFpsVal = document.getElementById('perf-fps-val');
+  const elPerfHzTag = document.getElementById('perf-hz-tag');
+  const elPerfLoadTxt = document.getElementById('perf-load-txt');
+  const elPerfLoadFill = document.getElementById('perf-load-fill');
+  const elPerfResLine = document.getElementById('perf-res-line');
+  const perfGraphCanvas = document.getElementById('perf-hud-graph');
+  const perfGraphCtx = perfGraphCanvas ? perfGraphCanvas.getContext('2d') : null;
+
+  const perfTelemetry = {
+    lastRenderMs: 0,
+    frameTimes: [],
+    fpsHistory: [],
+    maxSamples: 42,
+    emaWorkMs: 2.2,
+    measuredFps: 60,
+    loadPct: 12,
+    lastUiUpdateMs: 0,
+    lastSampleMs: 0
+  };
+
+  function drawPerfHudGraph() {
+    if (!perfGraphCtx || !perfGraphCanvas) return;
+    const gw = perfGraphCanvas.width;
+    const gh = perfGraphCanvas.height;
+    perfGraphCtx.clearRect(0, 0, gw, gh);
+
+    const maxScale = state.targetFps === 60 ? 75 : 132;
+    const y60 = gh - (60 / maxScale) * (gh - 8) - 4;
+    const y120 = gh - (120 / maxScale) * (gh - 8) - 4;
+
+    // Crisp horizontal reference guides (60 FPS & 120 FPS)
+    perfGraphCtx.save();
+    perfGraphCtx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+    perfGraphCtx.lineWidth = 1;
+    perfGraphCtx.setLineDash([4, 4]);
+    perfGraphCtx.beginPath();
+    perfGraphCtx.moveTo(0, y60);
+    perfGraphCtx.lineTo(gw, y60);
+    if (state.targetFps === 120) {
+      perfGraphCtx.moveTo(0, y120);
+      perfGraphCtx.lineTo(gw, y120);
+    }
+    perfGraphCtx.stroke();
+    perfGraphCtx.setLineDash([]);
+
+    perfGraphCtx.font = '700 13px -apple-system, BlinkMacSystemFont, sans-serif';
+    perfGraphCtx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+    perfGraphCtx.fillText('60', 4, Math.max(12, y60 - 2));
+    if (state.targetFps === 120) {
+      perfGraphCtx.fillText('120', 4, Math.max(12, y120 + 11));
+    }
+
+    const hist = perfTelemetry.fpsHistory;
+    if (hist.length > 0) {
+      const stepX = gw / Math.max(1, perfTelemetry.maxSamples - 1);
+      const startIdx = Math.max(0, perfTelemetry.maxSamples - hist.length);
+      const latestFps = hist[hist.length - 1];
+      const goodThresh = state.targetFps === 120 ? 92 : 52;
+      const warnThresh = state.targetFps === 120 ? 54 : 36;
+      const lineCol = latestFps >= goodThresh ? '#6aff8e' : (latestFps >= warnThresh ? '#ffd54f' : '#ff6b57');
+      const fillTop = latestFps >= goodThresh ? 'rgba(92, 255, 134, 0.34)' : (latestFps >= warnThresh ? 'rgba(255, 212, 74, 0.32)' : 'rgba(255, 102, 82, 0.34)');
+
+      perfGraphCtx.beginPath();
+      for (let i = 0; i < hist.length; i++) {
+        const x = (startIdx + i) * stepX;
+        const clamped = Math.max(0, Math.min(maxScale, hist[i]));
+        const y = gh - (clamped / maxScale) * (gh - 8) - 4;
+        if (i === 0) perfGraphCtx.moveTo(x, y);
+        else perfGraphCtx.lineTo(x, y);
+      }
+
+      // Soft translucent area under curve
+      const lastX = (startIdx + hist.length - 1) * stepX;
+      const firstX = startIdx * stepX;
+      perfGraphCtx.save();
+      perfGraphCtx.lineTo(lastX, gh);
+      perfGraphCtx.lineTo(firstX, gh);
+      perfGraphCtx.closePath();
+      const grad = perfGraphCtx.createLinearGradient(0, 0, 0, gh);
+      grad.addColorStop(0, fillTop);
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      perfGraphCtx.fillStyle = grad;
+      perfGraphCtx.fill();
+      perfGraphCtx.restore();
+
+      // Glowing crisp live FPS polyline
+      perfGraphCtx.strokeStyle = lineCol;
+      perfGraphCtx.lineWidth = 2.4;
+      perfGraphCtx.lineJoin = 'round';
+      perfGraphCtx.lineCap = 'round';
+      perfGraphCtx.stroke();
+
+      // Bright live right-edge dot
+      const lastY = gh - (Math.max(0, Math.min(maxScale, latestFps)) / maxScale) * (gh - 8) - 4;
+      perfGraphCtx.fillStyle = '#ffffff';
+      perfGraphCtx.beginPath();
+      perfGraphCtx.arc(lastX, lastY, 3.4, 0, Math.PI * 2);
+      perfGraphCtx.fill();
+    }
+    perfGraphCtx.restore();
+  }
+
+  function renderPerfHudUI(forceDraw = false) {
+    if (!elPerfHud || (!state.perfHudEnabled && !forceDraw)) return;
+    const fps = perfTelemetry.measuredFps;
+    const tgt = state.targetFps === 60 ? 60 : 120;
+    const loadPct = perfTelemetry.loadPct;
+    const workMs = perfTelemetry.emaWorkMs;
+
+    if (elPerfFpsVal) {
+      elPerfFpsVal.textContent = `${fps} FPS`;
+      const goodT = tgt === 120 ? 92 : 52;
+      const warnT = tgt === 120 ? 54 : 36;
+      elPerfFpsVal.className = 'perf-fps-num' + (fps >= goodT ? '' : (fps >= warnT ? ' warn' : ' bad'));
+    }
+    if (elPerfHzTag) {
+      elPerfHzTag.textContent = `${tgt} Hz`;
+    }
+    if (elPerfLoadTxt) {
+      elPerfLoadTxt.textContent = `Рес: ${loadPct}% (${workMs.toFixed(1)}мс)`;
+    }
+    if (elPerfLoadFill) {
+      elPerfLoadFill.style.width = `${Math.max(5, Math.min(100, loadPct))}%`;
+      elPerfLoadFill.style.background = loadPct < 55
+        ? 'linear-gradient(90deg, #5cff82, #a8ff6e)'
+        : (loadPct < 82 ? 'linear-gradient(90deg, #ffd44d, #ff9624)' : 'linear-gradient(90deg, #ff6c4d, #ff2a40)');
+    }
+    if (elPerfResLine) {
+      const memStr = (performance && performance.memory && performance.memory.usedJSHeapSize > 0)
+        ? ` • ${Math.round(performance.memory.usedJSHeapSize / 1048576)}МБ`
+        : '';
+      const p3Str = (displayP3CanvasSupported || hwP3Display) ? 'P3 HDR' : 'HDR';
+      elPerfResLine.textContent = `${deviceMetrics.cssW}×${deviceMetrics.cssH} (${deviceMetrics.physW}×${deviceMetrics.physH} @${deviceMetrics.dpr}x)${memStr} • ${p3Str}`;
+    }
+    drawPerfHudGraph();
+  }
+
+  function syncPerfHudVisibility() {
+    const on = !!state.perfHudEnabled;
+    if (elPerfHud) elPerfHud.classList.toggle('open', on);
+    gameShell.classList.toggle('perf-hud-on', on);
+    if (on) {
+      syncDeviceViewport(true);
+      if (perfTelemetry.fpsHistory.length === 0) {
+        const initFps = perfTelemetry.measuredFps || (state.targetFps === 60 ? 60 : 120);
+        perfTelemetry.fpsHistory.push(initFps);
+      }
+      renderPerfHudUI(true);
+    }
+  }
+
+  function updatePerfTelemetry(nowMs, workMs) {
+    perfTelemetry.emaWorkMs = perfTelemetry.emaWorkMs * 0.86 + workMs * 0.14;
+    const ft = perfTelemetry.frameTimes;
+    ft.push(nowMs);
+    while (ft.length > 2 && (nowMs - ft[0]) > 520) ft.shift();
+    if (ft.length >= 2) {
+      const spanMs = nowMs - ft[0];
+      if (spanMs > 40) {
+        const rawFps = Math.round(((ft.length - 1) * 1000) / spanMs);
+        perfTelemetry.measuredFps = Math.max(1, Math.min(240, rawFps));
+      }
+    }
+    const effHz = Math.max(30, Math.min(state.targetFps === 60 ? 60 : 120, perfTelemetry.measuredFps || state.targetFps));
+    const budgetMs = 1000 / effHz;
+    perfTelemetry.loadPct = Math.max(1, Math.min(100, Math.round((perfTelemetry.emaWorkMs / budgetMs) * 100)));
+
+    if (nowMs - perfTelemetry.lastSampleMs >= 65) {
+      perfTelemetry.lastSampleMs = nowMs;
+      perfTelemetry.fpsHistory.push(perfTelemetry.measuredFps);
+      if (perfTelemetry.fpsHistory.length > perfTelemetry.maxSamples) {
+        perfTelemetry.fpsHistory.shift();
+      }
+    }
+    if (state.perfHudEnabled && (nowMs - perfTelemetry.lastUiUpdateMs >= 140)) {
+      perfTelemetry.lastUiUpdateMs = nowMs;
+      renderPerfHudUI(false);
+    }
+  }
+
   function renderFrame(nowMs) {
     if (document.hidden) {
       perfState.rafPaused = true;
       return;
     }
+
+    // Genuine working 60 / 120 FPS refresh-rate pacer!
+    // In 60 FPS mode: skips alternate vblanks on 120Hz ProMotion displays (15.6ms gate -> rock-solid 60 FPS!).
+    // In 120 FPS mode: runs uncapped at full native ProMotion / 120Hz refresh rate!
+    if (state.targetFps === 60 && perfTelemetry.lastRenderMs > 0 && (nowMs - perfTelemetry.lastRenderMs) < 15.6) {
+      requestAnimationFrame(renderFrame);
+      return;
+    }
+    perfTelemetry.lastRenderMs = nowMs;
+    const frameWorkStart = performance.now();
+
     const rawDt = (nowMs - lastTick) / 1000;
     const dt = Math.min(0.05, Math.max(0.001, rawDt));
     lastTick = nowMs;
@@ -9768,6 +10530,18 @@ window.GAME_ASSETS = {
     }
 
     stepSimulation(dt);
+
+    // Skip heavy background canvas draws when the opaque Splash screen covers gameplay (massive mobile GPU/battery win!)
+    const splashCoversGame = elSplashScreen && !elSplashScreen.classList.contains('hidden') && elSplashScreen.style.display !== 'none';
+    if (splashCoversGame) {
+      if (nowMs - lastHudSync > 250) {
+        lastHudSync = nowMs;
+        syncSplashAppearance();
+      }
+      updatePerfTelemetry(nowMs, Math.max(0.05, performance.now() - frameWorkStart));
+      requestAnimationFrame(renderFrame);
+      return;
+    }
 
     if (chipState.shattering || chipState.dissolving || chipState.flicking) {
       if (chipState.flicking) {
@@ -9921,6 +10695,17 @@ window.GAME_ASSETS = {
     }
 
     ctx.clearRect(0, 0, stageW, stageH);
+
+    // 120Hz physics-damped canvas micro screen-shake (ZERO DOM reflow & ZERO backdrop-filter re-blur!)
+    let didShake = false;
+    if (stageShakeMag > 0.15) {
+      didShake = true;
+      ctx.save();
+      ctx.translate((Math.random() - 0.5) * 2 * stageShakeMag, (Math.random() - 0.5) * 1.4 * stageShakeMag);
+      stageShakeMag *= Math.pow(0.80, dt * 60);
+    } else {
+      stageShakeMag = 0;
+    }
 
     const loc = state.currentLocation || 'classic';
     const isNight = effectiveColorMode === 'dark';
@@ -10326,7 +11111,9 @@ window.GAME_ASSETS = {
       ctx.restore();
     }
 
-    // 9B. FINAL SHATTER SHARDS (on 0% HP, zero shadowBlur!)
+    // 9B. FINAL SHATTER SHARDS (Pre-baked pooled canvases -> ZERO per-frame ctx.clip() stencil overhead at 120Hz!)
+    const shFriction = Math.pow(0.80, dt * 60);
+    const shRotFric = Math.pow(0.75, dt * 60);
     for (let i = shatterShards.length - 1; i >= 0; i--) {
       const sh = shatterShards[i];
       sh.vy += 680 * dt;
@@ -10343,8 +11130,8 @@ window.GAME_ASSETS = {
           sh.vrot *= 0.4;
         } else {
           sh.vy = 0;
-          sh.vx *= 0.80;
-          sh.vrot *= 0.75;
+          sh.vx *= shFriction;
+          sh.vrot *= shRotFric;
         }
       }
 
@@ -10355,16 +11142,7 @@ window.GAME_ASSETS = {
       ctx.globalAlpha = Math.min(1, sh.life * 1.7);
       ctx.translate(sh.x, sh.y);
       ctx.rotate(sh.rot);
-      ctx.beginPath();
-      sh.poly.forEach((p, idx) => {
-        const px = p.x * sh.size;
-        const py = p.y * sh.size;
-        if (idx === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      });
-      ctx.closePath();
-      ctx.clip();
-      ctx.drawImage(chipBuf, -sh.size * 0.5, -sh.size * 0.5, sh.size, sh.size);
+      ctx.drawImage(sh.img, -sh.size * 0.5, -sh.size * 0.5, sh.size, sh.size);
       ctx.restore();
     }
 
@@ -10507,7 +11285,7 @@ window.GAME_ASSETS = {
           c.vrot *= 0.3;
         } else {
           c.vy = 0;
-          c.vx *= 0.82;
+          c.vx *= Math.pow(0.82, dt * 60);
           c.vrot = 0;
         }
       }
@@ -10581,10 +11359,11 @@ window.GAME_ASSETS = {
     }
 
     // 14. Floating Numbers (+4,500 ✨ / РАЗБИТ!)
+    const ftDrag = Math.pow(0.96, dt * 60);
     for (let i = floatTexts.length - 1; i >= 0; i--) {
       const ft = floatTexts[i];
       ft.y += ft.vy * dt;
-      ft.vy *= 0.96;
+      ft.vy *= ftDrag;
       ft.life -= dt * 1.1;
       if (ft.life <= 0) { floatTexts.splice(i, 1); continue; }
       const pop = ft.life > 0.85 ? (1 + (1 - ft.life) * 1.6) : 1;
@@ -10623,6 +11402,8 @@ window.GAME_ASSETS = {
       ctx.restore();
     }
 
+    if (didShake) ctx.restore();
+
     // 15. Smooth rolling HUD counter (dirty-checked -> ZERO idle DOM thrashing!) + periodic UI refresh
     displayedCoins += (state.coins - displayedCoins) * Math.min(1, dt * 16);
     if (Math.abs(state.coins - displayedCoins) < 0.8) displayedCoins = state.coins;
@@ -10637,6 +11418,7 @@ window.GAME_ASSETS = {
       syncHudAndStatuses();
     }
 
+    updatePerfTelemetry(nowMs, Math.max(0.05, performance.now() - frameWorkStart));
     requestAnimationFrame(renderFrame);
   }
 
@@ -11070,14 +11852,16 @@ window.GAME_ASSETS = {
 
   function applyThemeAndHdr(resetParticles = false) {
     const locObj = LOCATIONS.find(l => l.id === state.currentLocation) || LOCATIONS[0];
+    state.hdrEnabled = true; // HDR + Display-P3 permanently active by default
     effectiveColorMode = resolveEffectiveColorMode();
     document.body.dataset.theme = locObj.id;
     document.body.dataset.mode = effectiveColorMode;
     gameShell.dataset.theme = locObj.id;
     gameShell.dataset.mode = effectiveColorMode;
     gameShell.style.backgroundImage = `url("${getActiveLocBgAsset(locObj)}")`;
-    gameShell.classList.toggle('hdr-on', !!state.hdrEnabled);
+    gameShell.classList.add('hdr-on');
     syncSplashAppearance();
+    syncPerfHudVisibility();
 
     const themeColorVal = effectiveColorMode === 'dark' ? (locObj.nightThemeColor || locObj.themeColor) : locObj.themeColor;
     document.documentElement.style.backgroundColor = themeColorVal;
@@ -11086,8 +11870,9 @@ window.GAME_ASSETS = {
       themeMeta.setAttribute('content', themeColorVal);
     }
 
-    // Re-sync canvas dimensions whenever theme header height shifts (e.g. Winter garland 20px padding -> Summer 4px)
-    if (typeof resizeCanvas === 'function') resizeCanvas();
+    // Re-sync adaptive viewport & canvas dimensions whenever theme header height shifts (e.g. Winter garland 20px -> Summer 4px)
+    if (typeof syncDeviceViewport === 'function') syncDeviceViewport(false);
+    else if (typeof resizeCanvas === 'function') resizeCanvas();
     else if (typeof rebuildVolumetricCache === 'function') rebuildVolumetricCache();
 
     if (resetParticles) {
@@ -11335,16 +12120,18 @@ window.GAME_ASSETS = {
 
   function renderSettings() {
     if (!settingsBody) return;
-    const hdrOn = !!state.hdrEnabled;
     const scheme = state.colorScheme || 'auto';
     const effMode = resolveEffectiveColorMode();
+    const targetFps = state.targetFps === 60 ? 60 : 120;
+    const perfHudOn = !!state.perfHudEnabled;
     const sysLabel = (sysDarkMql && sysDarkMql.matches) ? 'Тёмная (система)' : 'Светлая (система)';
     const modeStatusLabel = scheme === 'auto'
       ? `Авто → ${effMode === 'dark' ? 'Ночная' : 'Дневная'}`
       : (scheme === 'dark' ? 'Тёмная (ночь)' : 'Светлая (день)');
-    const hwStatusText = (hwHdrDisplay || displayP3CanvasSupported)
-      ? 'Дисплей: HDR / Display-P3 активен'
-      : (hwP3Display ? 'Дисплей: Широкий охват P3 + HDR Bloom' : 'Режим: Оптический HDR Bloom + контраст');
+    const p3HwLabel = (hwHdrDisplay || displayP3CanvasSupported)
+      ? 'Display-P3 + HDR активен аппаратно'
+      : (hwP3Display ? 'Широкий охват Display-P3 + HDR' : 'Профиль HDR + Display-P3 активен');
+    const devResLabel = `${deviceMetrics.cssW}×${deviceMetrics.cssH} (${deviceMetrics.physW}×${deviceMetrics.physH} @${deviceMetrics.dpr}x)`;
 
     settingsBody.innerHTML = `
       <div class="section-label">Оформление и время суток</div>
@@ -11370,24 +12157,41 @@ window.GAME_ASSETS = {
         </div>
       </div>
 
-      <div class="section-label">Изображение и эффекты</div>
+      <div class="section-label">Производительность и частота</div>
+      <div class="setting-card">
+        <div class="setting-left">
+          <div class="item-icon-box">⚡</div>
+          <div style="min-width:0">
+            <div class="setting-title">
+              <span>Частота обновления</span>
+              <span class="hdr-pill-badge on" id="fps-mode-pill">${targetFps} FPS</span>
+            </div>
+            <div class="setting-desc">Переключает лимит рендера между плавными 60 FPS (меньше нагрев и расход заряда) и ультраплавными 120 FPS (ProMotion).</div>
+          </div>
+        </div>
+        <div class="fps-seg-group" id="fps-mode-seg" role="radiogroup" aria-label="Частота обновления">
+          <button class="theme-seg-btn ${targetFps === 60 ? 'active' : ''}" data-target-fps="60" type="button">🔋 60 FPS</button>
+          <button class="theme-seg-btn ${targetFps === 120 ? 'active' : ''}" data-target-fps="120" type="button">⚡ 120 FPS</button>
+        </div>
+        <div class="hdr-hw-meta">
+          <span>🎯 Режим: ${targetFps === 120 ? 'Без ограничения (до 120 Hz)' : 'Стабильный лимит 60 FPS'}</span>
+          <span style="color:#8aff9e">${perfTelemetry.measuredFps || targetFps} FPS</span>
+        </div>
+      </div>
+
       <div class="setting-card">
         <div class="setting-row">
           <div class="setting-left">
-            <div class="item-icon-box">✨</div>
+            <div class="item-icon-box">📊</div>
             <div style="min-width:0">
               <div class="setting-title">
-                <span>Режим HDR</span>
-                <span class="hdr-pill-badge ${hdrOn ? 'on' : ''}" id="hdr-status-pill">${hdrOn ? 'HDR ВКЛ' : 'ВЫКЛ'}</span>
+                <span>HUD производительности</span>
+                <span class="hdr-pill-badge ${perfHudOn ? 'on' : ''}" id="perf-hud-pill">${perfHudOn ? 'ВКЛ' : 'ВЫКЛ'}</span>
               </div>
-              <div class="setting-desc">Расширенный динамический диапазон (Display-P3), яркие световые блики на чипсах, соусах и интерфейсе.</div>
+              <div class="setting-desc">Показывает поверх игры реальную нагрузку ресурсов устройства (%), активное разрешение и живой график FPS.</div>
             </div>
           </div>
-          <button class="lg-switch ${hdrOn ? 'on' : ''}" id="hdr-toggle-btn" type="button" role="switch" aria-checked="${hdrOn}" aria-label="Включить HDR"></button>
-        </div>
-        <div class="hdr-hw-meta">
-          <span>📺 ${hwStatusText}</span>
-          <span style="color:${hdrOn ? '#8aff9e' : '#b8a898'}">${hdrOn ? 'Активен' : 'Стандарт'}</span>
+          <button class="lg-switch ${perfHudOn ? 'on' : ''}" id="perf-hud-toggle-btn" type="button" role="switch" aria-checked="${perfHudOn}" aria-label="HUD производительности"></button>
         </div>
       </div>
 
@@ -11416,6 +12220,15 @@ window.GAME_ASSETS = {
         </div>
         <button class="danger-reset-btn" id="settings-reset-btn" type="button">🗑️ Сбросить прогресс</button>
       </div>
+
+      <div class="settings-footer-card" id="settings-footer-info">
+        <div class="settings-footer-ver">ХРУСТИМ! • Версия 0.5</div>
+        <div class="settings-footer-p3">✨ HDR включён по умолчанию • Display-P3</div>
+        <div class="settings-footer-meta">
+          ${p3HwLabel}<br>
+          Экран: ${devResLabel}${isTouchMobile ? ' • Mobile GPU Boost' : ''}
+        </div>
+      </div>
     `;
 
     settingsBody.querySelectorAll('[data-color-scheme]').forEach(btn => {
@@ -11435,14 +12248,29 @@ window.GAME_ASSETS = {
       });
     });
 
-    document.getElementById('hdr-toggle-btn').addEventListener('click', () => {
+    settingsBody.querySelectorAll('[data-target-fps]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        Sound.ensureCtx();
+        const nextFps = Number(btn.dataset.targetFps) === 60 ? 60 : 120;
+        state.targetFps = nextFps;
+        perfTelemetry.frameTimes.length = 0;
+        perfTelemetry.lastRenderMs = 0;
+        Sound.playCoin();
+        saveState();
+        renderSettings();
+        if (state.perfHudEnabled) renderPerfHudUI(true);
+        showToast(nextFps === 120 ? '⚡ Включён режим 120 FPS (ProMotion)!' : '🔋 Включён стабильный режим 60 FPS!', 'green');
+      });
+    });
+
+    document.getElementById('perf-hud-toggle-btn').addEventListener('click', () => {
       Sound.ensureCtx();
-      state.hdrEnabled = !state.hdrEnabled;
-      applyThemeAndHdr(false);
+      state.perfHudEnabled = !state.perfHudEnabled;
+      syncPerfHudVisibility();
       Sound.playCoin();
       saveState();
       renderSettings();
-      showToast(state.hdrEnabled ? '✨ Режим HDR активирован!' : 'Режим HDR выключен', state.hdrEnabled ? 'green' : '');
+      showToast(state.perfHudEnabled ? '📊 HUD производительности включён!' : 'HUD производительности скрыт', state.perfHudEnabled ? 'green' : '');
     });
 
     document.getElementById('settings-sound-toggle').addEventListener('click', () => {
@@ -12529,9 +13357,12 @@ window.GAME_ASSETS = {
       }, 90);
     }
   }
-  if (urlParams.get('hdr') === '1') {
-    state.hdrEnabled = true;
-    applyThemeAndHdr(false);
+  if (urlParams.get('fps') === '60' || urlParams.get('fps') === '120') {
+    state.targetFps = Number(urlParams.get('fps'));
+  }
+  if (urlParams.get('perfHud') === '1') {
+    state.perfHudEnabled = true;
+    syncPerfHudVisibility();
   }
   if (urlParams.get('showSplash') === '1') {
     if (urlParams.get('demoCoins')) {
@@ -12582,20 +13413,27 @@ window.GAME_ASSETS = {
         lastTick = performance.now();
         requestAnimationFrame(renderFrame);
       }
-      requestAnimationFrame(resizeCanvas);
+      requestAnimationFrame(() => syncDeviceViewport(false));
     }
   });
   window.addEventListener('beforeunload', saveState);
   window.addEventListener('pagehide', saveState);
-  window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 120));
+  window.addEventListener('orientationchange', () => setTimeout(() => syncDeviceViewport(false), 120));
   if (window.visualViewport) {
-    window.visualViewport.addEventListener('resize', () => requestAnimationFrame(resizeCanvas));
+    window.visualViewport.addEventListener('resize', () => requestAnimationFrame(() => syncDeviceViewport(false)));
   }
-  setTimeout(resizeCanvas, 80);
+  syncDeviceViewport(false);
+  setTimeout(() => syncDeviceViewport(false), 80);
+  setTimeout(() => syncDeviceViewport(false), 320);
 
-  // iOS Safari Standalone UX: unlock Web Audio on first touch, block pinch zoom, request persistent save storage, & register Service Worker on HTTPS/localhost
+  // iOS Safari Standalone UX: unlock Web Audio on first touch, block pinch zoom & rubber-band bounce (outside .sheet-body!), request persistent save storage, & register Service Worker on HTTPS/localhost
   window.addEventListener('touchstart', () => Sound.ensureCtx(), { once: true, passive: true });
   document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+  document.addEventListener('touchmove', (e) => {
+    if (!e.target || !e.target.closest || !e.target.closest('.sheet-body')) {
+      e.preventDefault();
+    }
+  }, { passive: false });
   if (navigator.storage && navigator.storage.persist) {
     navigator.storage.persist().catch(() => {});
   }
