@@ -1,0 +1,1261 @@
+/* ХРУСТИМ! Location Themes (Winter/Summer/Factory), Dark/Light Modes, Perf-Lite & HDR UI */
+  /* ==================== FESTIVE CHRISTMAS WINTER ACCESSORIES (WINTER THEME ONLY) ==================== */
+  .winter-only { display: none !important; }
+  .game-shell[data-theme="winter"] .winter-only { display: block !important; }
+
+  .winter-garland {
+    position: absolute;
+    top: calc(-2px + var(--js-safe-top));
+    left: 0;
+    width: 100%;
+    height: 44px;
+    z-index: 12;
+    pointer-events: none;
+    overflow: visible;
+  }
+
+  @keyframes bulbTwinkle {
+    0%, 100% { opacity: 0.68; }
+    50% { opacity: 1; }
+  }
+
+  .xmas-bulb { animation: bulbTwinkle 2.1s ease-in-out infinite; }
+  .xmas-bulb.b2 { animation-delay: 0.55s; animation-duration: 2.5s; }
+  .xmas-bulb.b3 { animation-delay: 1.1s; animation-duration: 1.9s; }
+  .xmas-bulb.b4 { animation-delay: 1.65s; animation-duration: 2.3s; }
+
+  .game-shell[data-theme="winter"] .top-header {
+    padding-top: calc(20px + var(--js-safe-top));
+  }
+
+  .santa-hat-svg {
+    position: absolute;
+    top: -13px;
+    left: 11px;
+    width: 54px;
+    height: 48px;
+    z-index: 14;
+    pointer-events: none;
+    transform-origin: 45% 80%;
+    transform: rotate(-14deg);
+    animation: santaBob 3.4s ease-in-out infinite;
+  }
+
+  @keyframes santaBob {
+    0%, 100% { transform: rotate(-14deg) translateY(0px); }
+    50% { transform: rotate(-10deg) translateY(-1.5px); }
+  }
+
+  .winter-stockings-layer {
+    position: absolute;
+    top: calc(210px + var(--js-safe-top));
+    left: 0;
+    right: 0;
+    height: 86px;
+    z-index: 6;
+    pointer-events: none;
+  }
+
+  .game-shell.perf-hud-on .winter-stockings-layer {
+    top: calc(262px + var(--js-safe-top));
+  }
+
+  .xmas-stocking {
+    position: absolute;
+    top: 0;
+    width: 48px;
+    height: 64px;
+    transform-origin: 50% 4px;
+  }
+
+  .xmas-stocking.left {
+    left: 8px;
+    animation: stockingSwayL 4.2s ease-in-out infinite;
+  }
+
+  .xmas-stocking.right {
+    right: 8px;
+    animation: stockingSwayR 4.6s ease-in-out infinite;
+  }
+
+  @keyframes stockingSwayL {
+    0%, 100% { transform: rotate(-4deg); }
+    50% { transform: rotate(3deg); }
+  }
+
+  @keyframes stockingSwayR {
+    0%, 100% { transform: rotate(4deg); }
+    50% { transform: rotate(-3deg); }
+  }
+
+  /* ==================== FULL-GAME ADAPTIVE LOCATION THEME SKINS ==================== */
+
+  /* 1. WINTER FESTIVE FROSTED ICE THEME (Matches Reference Render 1!) */
+  body[data-theme="winter"] {
+    background: radial-gradient(circle at 50% 28%, #2c5274 0%, #0d1d2e 78%);
+  }
+
+  .game-shell[data-theme="winter"] {
+    --cream: #f6fcff;
+    --muted: #ddf0ff;
+    /* Delicate crystalline frost-crystal corners & frosted icy edge grain (zero cobweb curves!) */
+    --frost-crystals-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='92' height='56' viewBox='0 0 92 56'%3E%3Cg stroke='%23f2fbff' stroke-linecap='round' fill='none'%3E%3Cpath d='M0 2 L24 2 M2 0 L2 22 M6 6 L18 18 M12 4 L16 8 M4 12 L8 16 M18 4 L26 2 M4 18 L2 26' stroke-width='1.1' opacity='.78'/%3E%3Cg transform='translate(14,13)' stroke-width='.95' opacity='.85'%3E%3Cpath d='M0-8V8M-7-4L7 4M-7 4L7-4'/%3E%3Cpath d='M-2-6L0-4L2-6M-2 6L0 4L2 6M-6-1L-4 0L-6 1M6-1L4 0L6 1' stroke-width='.7'/%3E%3C/g%3E%3Cg transform='translate(34,8)' stroke-width='.75' opacity='.66'%3E%3Cpath d='M0-5V5M-4.3-2.5L4.3 2.5M-4.3 2.5L4.3-2.5'/%3E%3C/g%3E%3Cg transform='translate(10,33)' stroke-width='.75' opacity='.62'%3E%3Cpath d='M0-4.5V4.5M-4-2.2L4 2.2M-4 2.2L4-2.2'/%3E%3C/g%3E%3C/g%3E%3Cg fill='%23ffffff'%3E%3Ccircle cx='24' cy='16' r='1.1' opacity='.72'/%3E%3Ccircle cx='46' cy='6' r='1.0' opacity='.58'/%3E%3Ccircle cx='7' cy='23' r='1.0' opacity='.66'/%3E%3Ccircle cx='20' cy='5' r='1.2' opacity='.80'/%3E%3Ccircle cx='58' cy='9' r='.85' opacity='.46'/%3E%3Ccircle cx='16' cy='25' r='.8' opacity='.50'/%3E%3C/g%3E%3C/svg%3E");
+    --frost-crystals-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='92' height='56' viewBox='0 0 92 56'%3E%3Cg transform='translate(92,0) scale(-1,1)'%3E%3Cg stroke='%23f2fbff' stroke-linecap='round' fill='none'%3E%3Cpath d='M0 2 L24 2 M2 0 L2 22 M6 6 L18 18 M12 4 L16 8 M4 12 L8 16 M18 4 L26 2 M4 18 L2 26' stroke-width='1.1' opacity='.78'/%3E%3Cg transform='translate(14,13)' stroke-width='.95' opacity='.85'%3E%3Cpath d='M0-8V8M-7-4L7 4M-7 4L7-4'/%3E%3Cpath d='M-2-6L0-4L2-6M-2 6L0 4L2 6M-6-1L-4 0L-6 1M6-1L4 0L6 1' stroke-width='.7'/%3E%3C/g%3E%3Cg transform='translate(34,8)' stroke-width='.75' opacity='.66'%3E%3Cpath d='M0-5V5M-4.3-2.5L4.3 2.5M-4.3 2.5L4.3-2.5'/%3E%3C/g%3E%3Cg transform='translate(10,33)' stroke-width='.75' opacity='.62'%3E%3Cpath d='M0-4.5V4.5M-4-2.2L4 2.2M-4 2.2L4-2.2'/%3E%3C/g%3E%3C/g%3E%3Cg fill='%23ffffff'%3E%3Ccircle cx='24' cy='16' r='1.1' opacity='.72'/%3E%3Ccircle cx='46' cy='6' r='1.0' opacity='.58'/%3E%3Ccircle cx='7' cy='23' r='1.0' opacity='.66'/%3E%3Ccircle cx='20' cy='5' r='1.2' opacity='.80'/%3E%3Ccircle cx='58' cy='9' r='.85' opacity='.46'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    --frost-crystals-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='76' height='44' viewBox='0 0 76 44'%3E%3Cg transform='translate(0,44) scale(1,-1)'%3E%3Cg stroke='%23e2f6ff' stroke-linecap='round' fill='none'%3E%3Cg transform='translate(12,11)' stroke-width='.85' opacity='.74'%3E%3Cpath d='M0-6V6M-5.2-3L5.2 3M-5.2 3L5.2-3'/%3E%3C/g%3E%3Cg transform='translate(28,7)' stroke-width='.65' opacity='.54'%3E%3Cpath d='M0-4V4M-3.5-2L3.5 2M-3.5 2L3.5-2'/%3E%3C/g%3E%3C/g%3E%3Cg fill='%23ffffff'%3E%3Ccircle cx='20' cy='14' r='1.0' opacity='.64'/%3E%3Ccircle cx='8' cy='22' r='.9' opacity='.56'/%3E%3Ccircle cx='39' cy='6' r='.9' opacity='.48'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    --frost-crystals-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='76' height='44' viewBox='0 0 76 44'%3E%3Cg transform='translate(76,44) scale(-1,-1)'%3E%3Cg stroke='%23e2f6ff' stroke-linecap='round' fill='none'%3E%3Cg transform='translate(12,11)' stroke-width='.85' opacity='.74'%3E%3Cpath d='M0-6V6M-5.2-3L5.2 3M-5.2 3L5.2-3'/%3E%3C/g%3E%3Cg transform='translate(28,7)' stroke-width='.65' opacity='.54'%3E%3Cpath d='M0-4V4M-3.5-2L3.5 2M-3.5 2L3.5-2'/%3E%3C/g%3E%3C/g%3E%3Cg fill='%23ffffff'%3E%3Ccircle cx='20' cy='14' r='1.0' opacity='.64'/%3E%3Ccircle cx='8' cy='22' r='.9' opacity='.56'/%3E%3Ccircle cx='39' cy='6' r='.9' opacity='.48'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    background-color: #203b54;
+    background-position: center bottom;
+  }
+
+  /* Rich authentic frosted-windowpane hoarfrost glazing & crystalline snow-rime on ALL Winter UI surfaces (Day & Night!) */
+  .game-shell[data-theme="winter"] .balance-card,
+  .game-shell[data-theme="winter"] .store-hud-btn,
+  .game-shell[data-theme="winter"] .status-card,
+  .game-shell[data-theme="winter"] .chip-card,
+  .game-shell[data-theme="winter"] .bottom-nav,
+  .game-shell[data-theme="winter"] .sheet-panel {
+    position: relative;
+  }
+
+  /* Keep ONLY flow content (text/icons) crisp above the frosted perimeter glaze without touching absolute overlays (.toxic-mist, .card-drip, .store-hud-dot)! */
+  .game-shell[data-theme="winter"] .balance-main,
+  .game-shell[data-theme="winter"] .balance-sub,
+  .game-shell[data-theme="winter"] .store-hud-top,
+  .game-shell[data-theme="winter"] .store-hud-sub,
+  .game-shell[data-theme="winter"] .status-icon,
+  .game-shell[data-theme="winter"] .status-info,
+  .game-shell[data-theme="winter"] .chip-card-lvl,
+  .game-shell[data-theme="winter"] .chip-card-thumb,
+  .game-shell[data-theme="winter"] .chip-card-name,
+  .game-shell[data-theme="winter"] .chip-card-price,
+  .game-shell[data-theme="winter"] .nav-btn {
+    position: relative;
+    z-index: 2;
+  }
+
+  .game-shell[data-theme="winter"] .balance-card::after,
+  .game-shell[data-theme="winter"] .store-hud-btn::after,
+  .game-shell[data-theme="winter"] .status-card::after,
+  .game-shell[data-theme="winter"] .chip-card::after,
+  .game-shell[data-theme="winter"] .bottom-nav::after,
+  .game-shell[data-theme="winter"] .sheet-panel::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 1;
+    background-image:
+      var(--frost-crystals-tl),
+      var(--frost-crystals-tr),
+      var(--frost-crystals-bl),
+      var(--frost-crystals-br),
+      radial-gradient(ellipse 36% 62% at 0% 0%, rgba(238, 250, 255, 0.50) 0%, rgba(196, 236, 255, 0.16) 44%, transparent 74%),
+      radial-gradient(ellipse 36% 62% at 100% 0%, rgba(238, 250, 255, 0.46) 0%, rgba(196, 236, 255, 0.14) 44%, transparent 74%),
+      radial-gradient(ellipse 34% 58% at 0% 100%, rgba(214, 242, 255, 0.34) 0%, transparent 68%),
+      radial-gradient(ellipse 34% 58% at 100% 100%, rgba(214, 242, 255, 0.34) 0%, transparent 68%),
+      linear-gradient(180deg, rgba(246, 253, 255, 0.42) 0%, rgba(208, 238, 255, 0.12) 16%, transparent 32%, transparent 84%, rgba(212, 240, 255, 0.24) 100%);
+    background-position: top left, top right, bottom left, bottom right, top left, top right, bottom left, bottom right, center;
+    background-repeat: no-repeat;
+    background-size: 72px 44px, 72px 44px, 56px 32px, 56px 32px, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+    box-shadow:
+      inset 0 2px 4px rgba(255, 255, 255, 0.92),
+      inset 0 -1.5px 4px rgba(202, 238, 255, 0.42),
+      inset 0 0 20px rgba(194, 238, 255, 0.44);
+    opacity: 0.96;
+  }
+
+  .game-shell[data-theme="winter"] .chip-card::after {
+    background-size: 42px 26px, 42px 26px, 32px 18px, 32px 18px, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+    opacity: 0.88;
+  }
+
+  .game-shell[data-theme="winter"] .bottom-nav::after {
+    background-size: 78px 44px, 78px 44px, 56px 32px, 56px 32px, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+    opacity: 0.94;
+  }
+
+  .game-shell[data-theme="winter"] .integrity-hud,
+  .game-shell[data-theme="winter"] .levels-pill {
+    box-shadow:
+      inset 0 2px 3.5px rgba(250, 254, 255, 0.94),
+      inset 0 0 18px rgba(186, 234, 255, 0.46),
+      0 6px 16px rgba(8, 24, 46, 0.44);
+  }
+
+  .game-shell[data-mode="dark"][data-theme="winter"] .balance-card::after,
+  .game-shell[data-mode="dark"][data-theme="winter"] .store-hud-btn::after,
+  .game-shell[data-mode="dark"][data-theme="winter"] .status-card::after,
+  .game-shell[data-mode="dark"][data-theme="winter"] .chip-card::after,
+  .game-shell[data-mode="dark"][data-theme="winter"] .bottom-nav::after,
+  .game-shell[data-mode="dark"][data-theme="winter"] .sheet-panel::after {
+    opacity: 0.88;
+    box-shadow:
+      inset 0 1.8px 3.5px rgba(232, 248, 255, 0.76),
+      inset 0 -1px 3px rgba(138, 212, 255, 0.34),
+      inset 0 0 24px rgba(136, 214, 255, 0.38);
+  }
+
+  /* ---- WINTER SOFT PILLOWY SNOWDRIFTS & TRANSLUCENT ICICLES DRAPED OVER UI ELEMENTS (0ms STATIC SVG!) ---- */
+  .game-shell[data-theme="winter"] {
+    --winter-snow-wide: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 56' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='sw' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ffffff'/%3E%3Cstop offset='48%25' stop-color='%23f4faff'/%3E%3Cstop offset='84%25' stop-color='%23d4e9fa'/%3E%3Cstop offset='100%25' stop-color='%23aecde8'/%3E%3C/linearGradient%3E%3ClinearGradient id='ic' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ffffff' stop-opacity='0.96'/%3E%3Cstop offset='50%25' stop-color='%23cdeaff' stop-opacity='0.85'/%3E%3Cstop offset='100%25' stop-color='%237cc2ff' stop-opacity='0.20'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M8,22 Q44,32 82,22 Q128,32 170,22 Q218,31 264,22 Q294,29 314,22 L314,28 Q290,35 262,28 Q216,37 168,28 Q124,37 80,28 Q42,37 8,27 Z' fill='rgba(8,28,56,0.34)'/%3E%3Cpath d='M4,22 C4,10 18,3 38,4 C56,5 68,0 92,2 C116,4 130,11 154,8 C178,5 198,1 226,4 C250,7 268,10 288,5 C304,1 317,9 316,22 C315,28 303,29 294,24 C280,17 266,28 248,25 C228,22 212,16 192,22 C172,28 154,21 134,20 C114,19 98,29 78,26 C58,23 44,16 26,23 C14,28 4,28 4,22 Z' fill='url(%23sw)'/%3E%3Cpath d='M16,9 C38,5 68,4 94,6 C126,9 162,7 204,6 C242,5 278,7 304,11' fill='none' stroke='%23ffffff' stroke-width='2.6' stroke-linecap='round' opacity='0.96'/%3E%3Cpath d='M14,24 L17.5,46 L21,24 Z M24,23 L26.5,37 L29,23 Z M286,23 L290,48 L294,23 Z M297,24 L300.5,40 L304,24 Z M306,23 L308.5,34 L311,23 Z' fill='url(%23ic)'/%3E%3C/svg%3E");
+    --winter-snow-med: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 56' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='sm' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ffffff'/%3E%3Cstop offset='48%25' stop-color='%23f4faff'/%3E%3Cstop offset='84%25' stop-color='%23d4e9fa'/%3E%3Cstop offset='100%25' stop-color='%23aecde8'/%3E%3C/linearGradient%3E%3ClinearGradient id='im' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ffffff' stop-opacity='0.95'/%3E%3Cstop offset='50%25' stop-color='%23cceaff' stop-opacity='0.84'/%3E%3Cstop offset='100%25' stop-color='%237cc2ff' stop-opacity='0.18'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M6,23 Q44,32 90,23 Q136,32 174,23 L174,29 Q136,37 90,29 Q44,37 6,28 Z' fill='rgba(8,28,56,0.34)'/%3E%3Cpath d='M3,21 C3,9 18,2 38,3 C58,4 72,10 94,6 C116,2 138,1 158,6 C170,9 178,13 177,22 C176,28 164,29 152,24 C138,18 124,28 104,24 C86,20 70,17 52,24 C34,30 22,19 12,24 C6,27 3,26 3,21 Z' fill='url(%23sm)'/%3E%3Cpath d='M15,8 C40,5 74,8 108,6 C136,4 158,7 169,11' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' opacity='0.96'/%3E%3Cpath d='M10,23 L13.5,42 L17,23 Z M152,23 L156,48 L160,23 Z M163,24 L166.5,39 L170,24 Z' fill='url(%23im)'/%3E%3C/svg%3E");
+    --winter-snow-card: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 46' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='sc' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ffffff'/%3E%3Cstop offset='48%25' stop-color='%23f5faff'/%3E%3Cstop offset='84%25' stop-color='%23d4eafa'/%3E%3Cstop offset='100%25' stop-color='%23afcfe9'/%3E%3C/linearGradient%3E%3ClinearGradient id='ic2' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ffffff' stop-opacity='0.95'/%3E%3Cstop offset='100%25' stop-color='%2380c4ff' stop-opacity='0.20'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M6,20 Q34,29 60,21 Q88,29 114,20 L114,26 Q88,33 60,26 Q32,33 6,25 Z' fill='rgba(8,28,56,0.32)'/%3E%3Cpath d='M3,19 C3,8 15,2 32,3 C48,4 56,0 74,2 C92,4 103,6 112,10 C117,12 118,17 116,21 C114,26 105,26 96,21 C84,15 74,24 58,21 C42,18 32,14 20,21 C11,26 3,25 3,19 Z' fill='url(%23sc)'/%3E%3Cpath d='M14,8 C38,5 72,5 104,9' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' opacity='0.96'/%3E%3Cpath d='M102,21 L105.5,38 L109,21 Z M11,21 L13.5,33 L16,21 Z' fill='url(%23ic2)'/%3E%3C/svg%3E");
+    --winter-snow-nav: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 44' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='sn' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ffffff'/%3E%3Cstop offset='48%25' stop-color='%23f4faff'/%3E%3Cstop offset='84%25' stop-color='%23d2e8fa'/%3E%3Cstop offset='100%25' stop-color='%23adcce8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M10,20 Q72,28 134,20 Q200,28 266,20 Q334,28 410,20 L410,25 Q334,33 266,25 Q200,33 134,25 Q72,33 10,25 Z' fill='rgba(8,28,56,0.32)'/%3E%3Cpath d='M5,19 C5,8 22,2 46,3 C72,4 94,9 126,5 C158,1 190,2 222,6 C254,10 288,2 326,3 C358,4 384,3 404,7 C414,10 416,15 415,20 C413,25 403,25 390,20 C370,13 348,24 322,20 C296,16 272,13 244,20 C216,26 186,16 158,19 C130,22 106,15 78,20 C52,25 28,16 14,22 C8,24 5,23 5,19 Z' fill='url(%23sn)'/%3E%3Cpath d='M22,8 C84,5 168,5 254,7 C324,8 378,6 404,10' fill='none' stroke='%23ffffff' stroke-width='2.5' stroke-linecap='round' opacity='0.96'/%3E%3C/svg%3E");
+  }
+
+  .game-shell[data-theme="winter"] .balance-card::before,
+  .game-shell[data-theme="winter"] .store-hud-btn::before,
+  .game-shell[data-theme="winter"] .status-card::before,
+  .game-shell[data-theme="winter"] .chip-card::before,
+  .game-shell[data-theme="winter"] .bottom-nav::before {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    z-index: 4;
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+  }
+
+  .game-shell[data-theme="winter"] .balance-card::before {
+    top: -11px;
+    left: -3px;
+    right: -3px;
+    height: 36px;
+    background-image: var(--winter-snow-wide);
+  }
+
+  .game-shell[data-theme="winter"] .store-hud-btn::before {
+    top: -10px;
+    left: -3px;
+    right: -3px;
+    height: 31px;
+    background-image: var(--winter-snow-card);
+  }
+
+  .game-shell[data-theme="winter"] .status-card::before {
+    top: -10px;
+    left: -3px;
+    right: -3px;
+    height: 34px;
+    background-image: var(--winter-snow-med);
+  }
+
+  .game-shell[data-theme="winter"] .chip-card::before {
+    top: -10px;
+    left: -2px;
+    right: -2px;
+    height: 28px;
+    background-image: var(--winter-snow-card);
+  }
+
+  .game-shell[data-theme="winter"] .bottom-nav::before {
+    top: -10px;
+    left: 1px;
+    right: 1px;
+    height: 29px;
+    background-image: var(--winter-snow-nav);
+  }
+
+  /* Gentle extra breathing room & unclipped overflow inside Winter cards so fluffy top snowdrifts drape OVER top border! */
+  .game-shell[data-theme="winter"] .balance-card.lg-gloss,
+  .game-shell[data-theme="winter"] .store-hud-btn.lg-gloss { overflow: visible; }
+  .game-shell[data-theme="winter"] .balance-card { padding-top: 11px; }
+  .game-shell[data-theme="winter"] .store-hud-btn { padding-top: 10px; }
+  .game-shell[data-theme="winter"] .status-card { padding-top: 11px; }
+  .game-shell[data-theme="winter"] .chip-card { padding-top: 11px; }
+  .game-shell[data-theme="winter"] .bottom-nav { padding-top: 9px; }
+
+  /* Crisp dark-frost text shadows on Winter Light labels so nothing washes out over icy frost! */
+  .game-shell[data-theme="winter"][data-mode="light"] .status-title,
+  .game-shell[data-theme="winter"][data-mode="light"] .store-hud-sub,
+  .game-shell[data-theme="winter"][data-mode="light"] .chip-card-lvl,
+  .game-shell[data-theme="winter"][data-mode="light"] .nav-btn,
+  .game-shell[data-theme="winter"][data-mode="light"] .integrity-top {
+    color: #f4fbff;
+    text-shadow: 0 1px 4px rgba(10, 32, 58, 0.86), 0 0 8px rgba(16, 48, 82, 0.45);
+  }
+
+  .game-shell[data-theme="winter"] .mood-overlay {
+    background:
+      radial-gradient(ellipse at 50% 38%, rgba(245, 251, 255, 0.22) 0%, rgba(20, 44, 70, 0.08) 80%),
+      linear-gradient(180deg, rgba(16, 38, 62, 0.16) 0%, rgba(0, 0, 0, 0) 24%, rgba(0, 0, 0, 0) 76%, rgba(14, 34, 56, 0.22) 100%);
+  }
+
+  .game-shell[data-theme="winter"] .balance-card,
+  .game-shell[data-theme="winter"] .store-hud-btn,
+  .game-shell[data-theme="winter"] .sound-btn {
+    background:
+      radial-gradient(circle at 0% 0%, rgba(240, 252, 255, 0.46) 0%, transparent 46%),
+      radial-gradient(circle at 100% 100%, rgba(224, 246, 255, 0.34) 0%, transparent 48%),
+      linear-gradient(150deg, rgba(182, 218, 242, 0.36) 0%, rgba(76, 118, 152, 0.56) 100%);
+    border: 1.2px solid rgba(232, 248, 255, 0.80);
+    box-shadow:
+      inset 0 1.5px 2px rgba(255, 255, 255, 0.82),
+      inset 0 0 14px rgba(206, 238, 255, 0.34),
+      0 8px 22px rgba(10, 28, 48, 0.34);
+  }
+
+  .game-shell[data-theme="winter"] .balance-val,
+  .game-shell[data-theme="winter"] .status-timer,
+  .game-shell[data-theme="winter"] .chip-card-name {
+    text-shadow: 0 2px 8px rgba(10, 28, 48, 0.72);
+  }
+
+  .game-shell[data-theme="winter"] .balance-sub,
+  .game-shell[data-theme="winter"] .store-hud-top {
+    background: rgba(24, 54, 84, 0.42);
+    border-color: rgba(222, 244, 255, 0.46);
+  }
+
+  .game-shell[data-theme="winter"] .status-card {
+    background:
+      radial-gradient(circle at 0% 0%, rgba(236, 250, 255, 0.40) 0%, transparent 52%),
+      linear-gradient(150deg, rgba(176, 214, 240, 0.36) 0%, rgba(68, 108, 142, 0.56) 100%);
+    border-color: rgba(226, 246, 255, 0.78);
+    box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.78), inset 0 0 12px rgba(208, 238, 255, 0.30), 0 8px 20px rgba(10, 28, 48, 0.30);
+  }
+
+  .game-shell[data-theme="winter"] .integrity-hud,
+  .game-shell[data-theme="winter"] .levels-pill {
+    background:
+      linear-gradient(150deg, rgba(196, 228, 248, 0.40) 0%, rgba(68, 108, 144, 0.62) 100%);
+    border: 1.2px solid rgba(234, 248, 255, 0.82);
+    box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.78), 0 6px 16px rgba(10, 28, 48, 0.36);
+  }
+
+  .game-shell[data-theme="winter"] .chip-card {
+    background:
+      radial-gradient(circle at 0% 0%, rgba(238, 250, 255, 0.36) 0%, transparent 48%),
+      linear-gradient(155deg, rgba(164, 204, 232, 0.36) 0%, rgba(56, 94, 128, 0.62) 100%);
+    border: 1.2px solid rgba(226, 244, 255, 0.72);
+    box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.72), 0 6px 18px rgba(10, 28, 48, 0.34);
+  }
+
+  .game-shell[data-theme="winter"] .chip-card.selected {
+    background:
+      radial-gradient(circle at 50% 0%, rgba(255, 244, 198, 0.42) 0%, transparent 56%),
+      linear-gradient(155deg, rgba(255, 212, 118, 0.38) 0%, rgba(164, 106, 36, 0.62) 100%);
+    border: 1.6px solid rgba(255, 236, 152, 0.96);
+    box-shadow: inset 0 1.5px 2px rgba(255, 255, 240, 0.82), 0 0 24px rgba(255, 204, 82, 0.52), 0 8px 20px rgba(10, 28, 48, 0.36);
+  }
+
+  .game-shell[data-theme="winter"] .chip-card-lvl { color: #e8f6ff; }
+
+  .game-shell[data-theme="winter"] .bottom-nav {
+    background:
+      radial-gradient(circle at 0% 0%, rgba(240, 252, 255, 0.42) 0%, transparent 38%),
+      radial-gradient(circle at 100% 0%, rgba(240, 252, 255, 0.42) 0%, transparent 38%),
+      linear-gradient(160deg, rgba(174, 212, 240, 0.40) 0%, rgba(58, 96, 132, 0.68) 100%);
+    border: 1.2px solid rgba(234, 248, 255, 0.82);
+    box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.82), inset 0 0 14px rgba(206, 238, 255, 0.28), 0 12px 28px rgba(10, 28, 48, 0.46);
+  }
+
+  .game-shell[data-theme="winter"] .nav-btn { color: #e2f3ff; }
+  .game-shell[data-theme="winter"] .nav-btn.active {
+    background: linear-gradient(165deg, rgba(255, 236, 178, 0.40) 0%, rgba(128, 178, 214, 0.34) 100%);
+    border-color: rgba(255, 248, 224, 0.82);
+  }
+
+  .game-shell[data-theme="winter"] .sheet-layer.has-open {
+    background: linear-gradient(170deg, rgba(212, 238, 255, 0.16) 0%, rgba(24, 54, 86, 0.48) 52%, rgba(12, 30, 52, 0.62) 100%);
+  }
+
+  .game-shell[data-theme="winter"] .sheet-panel,
+  .game-shell[data-theme="winter"] .sheet-balance-bar,
+  .game-shell[data-theme="winter"] .modal-card {
+    background: linear-gradient(162deg, rgba(78, 118, 154, 0.76) 0%, rgba(22, 46, 74, 0.88) 100%);
+    border-color: rgba(226, 246, 255, 0.72);
+    box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.68), 0 18px 46px rgba(8, 24, 42, 0.56);
+  }
+
+  .game-shell[data-theme="winter"] .item-card,
+  .game-shell[data-theme="winter"] .setting-card,
+  .game-shell[data-theme="winter"] .loc-card {
+    background: linear-gradient(150deg, rgba(210, 236, 255, 0.18), rgba(22, 48, 76, 0.52));
+    border-color: rgba(214, 240, 255, 0.38);
+  }
+
+  .game-shell[data-theme="winter"] .toast {
+    background: linear-gradient(148deg, rgba(170, 214, 244, 0.36), rgba(22, 48, 76, 0.88));
+    border-color: rgba(222, 246, 255, 0.82);
+  }
+
+  /* 2. SUMMER SUNLIT GARDEN TERRACE THEME (Matches Reference Render 2!) */
+  body[data-theme="summer"] {
+    background: radial-gradient(circle at 50% 28%, #544626 0%, #1c160a 78%);
+  }
+
+  .game-shell[data-theme="summer"] {
+    --cream: #fffaf0;
+    --muted: #f0dfbe;
+    background-color: #4a3a22;
+    background-position: center bottom;
+  }
+
+  .game-shell[data-theme="summer"] .mood-overlay {
+    background:
+      radial-gradient(ellipse at 52% 34%, rgba(255, 248, 212, 0.24) 0%, rgba(44, 28, 12, 0.06) 80%),
+      linear-gradient(180deg, rgba(38, 26, 10, 0.14) 0%, rgba(0, 0, 0, 0) 24%, rgba(0, 0, 0, 0) 76%, rgba(36, 22, 8, 0.22) 100%);
+  }
+
+  .game-shell[data-theme="summer"] .balance-card,
+  .game-shell[data-theme="summer"] .store-hud-btn,
+  .game-shell[data-theme="summer"] .sound-btn {
+    background: linear-gradient(150deg, rgba(242, 222, 186, 0.30) 0%, rgba(112, 82, 48, 0.54) 100%);
+    border: 1px solid rgba(255, 246, 222, 0.62);
+    box-shadow: inset 0 1.5px 1.5px rgba(255, 252, 236, 0.64), 0 8px 22px rgba(42, 24, 6, 0.28);
+  }
+
+  .game-shell[data-theme="summer"] .balance-val,
+  .game-shell[data-theme="summer"] .status-timer,
+  .game-shell[data-theme="summer"] .chip-card-name {
+    text-shadow: 0 2px 8px rgba(42, 22, 4, 0.68);
+  }
+
+  .game-shell[data-theme="summer"] .balance-sub,
+  .game-shell[data-theme="summer"] .store-hud-top {
+    background: rgba(68, 46, 22, 0.40);
+    border-color: rgba(255, 244, 214, 0.42);
+  }
+
+  .game-shell[data-theme="summer"] .status-card {
+    background: linear-gradient(150deg, rgba(242, 222, 184, 0.30) 0%, rgba(112, 84, 50, 0.52) 100%);
+    border-color: rgba(255, 244, 214, 0.58);
+    box-shadow: inset 0 1.5px 1.5px rgba(255, 250, 232, 0.58), 0 8px 20px rgba(42, 24, 6, 0.26);
+  }
+
+  .game-shell[data-theme="summer"] .integrity-hud,
+  .game-shell[data-theme="summer"] .levels-pill {
+    background: linear-gradient(150deg, rgba(232, 206, 162, 0.34) 0%, rgba(102, 72, 38, 0.60) 100%);
+    border-color: rgba(255, 244, 216, 0.62);
+  }
+
+  .game-shell[data-theme="summer"] .chip-card {
+    background: linear-gradient(155deg, rgba(232, 208, 168, 0.30) 0%, rgba(104, 74, 42, 0.58) 100%);
+    border-color: rgba(255, 242, 212, 0.52);
+    box-shadow: inset 0 1.5px 1px rgba(255, 250, 232, 0.54), 0 6px 16px rgba(42, 24, 6, 0.30);
+  }
+
+  .game-shell[data-theme="summer"] .bottom-nav {
+    background: linear-gradient(160deg, rgba(234, 208, 166, 0.34) 0%, rgba(96, 66, 36, 0.66) 100%);
+    border-color: rgba(255, 244, 218, 0.62);
+    box-shadow: inset 0 1.5px 1.5px rgba(255, 250, 234, 0.62), 0 12px 28px rgba(36, 20, 4, 0.42);
+  }
+
+  .game-shell[data-theme="summer"] .nav-btn { color: #f6e7cb; }
+
+  .game-shell[data-theme="summer"] .sheet-layer.has-open {
+    background: linear-gradient(170deg, rgba(255, 242, 208, 0.14) 0%, rgba(64, 46, 22, 0.46) 52%, rgba(32, 20, 8, 0.60) 100%);
+  }
+
+  .game-shell[data-theme="summer"] .sheet-panel,
+  .game-shell[data-theme="summer"] .sheet-balance-bar,
+  .game-shell[data-theme="summer"] .modal-card {
+    background: linear-gradient(162deg, rgba(112, 82, 46, 0.78) 0%, rgba(44, 30, 14, 0.88) 100%);
+    border-color: rgba(255, 244, 214, 0.56);
+  }
+
+  .game-shell[data-theme="summer"] .item-card,
+  .game-shell[data-theme="summer"] .setting-card,
+  .game-shell[data-theme="summer"] .loc-card {
+    background: linear-gradient(150deg, rgba(255, 242, 214, 0.16), rgba(58, 38, 18, 0.50));
+    border-color: rgba(255, 240, 204, 0.32);
+  }
+
+  /* 3. SECRET FACTORY / INDUSTRIAL LAB RIVETED STEEL THEME (Matches Reference Render 3!) */
+  body[data-theme="factory"] {
+    background: radial-gradient(circle at 50% 28%, #1a302d 0%, #070e0d 78%);
+  }
+
+  .game-shell[data-theme="factory"] {
+    --cream: #eaf7f4;
+    --muted: #9ebdb6;
+    background-color: #10201e;
+    background-position: center bottom;
+  }
+
+  .game-shell[data-theme="factory"] .mood-overlay {
+    background:
+      radial-gradient(ellipse at 50% 40%, rgba(212, 250, 238, 0.16) 0%, rgba(6, 16, 15, 0.18) 80%),
+      linear-gradient(180deg, rgba(6, 15, 14, 0.24) 0%, rgba(0, 0, 0, 0) 24%, rgba(0, 0, 0, 0) 76%, rgba(5, 12, 11, 0.32) 100%);
+  }
+
+  /* Brushed dark slate-steel panels with 4-corner metallic industrial rivets! */
+  .game-shell[data-theme="factory"] .balance-card,
+  .game-shell[data-theme="factory"] .store-hud-btn,
+  .game-shell[data-theme="factory"] .status-card,
+  .game-shell[data-theme="factory"] .chip-card,
+  .game-shell[data-theme="factory"] .bottom-nav,
+  .game-shell[data-theme="factory"] .sheet-panel {
+    background:
+      radial-gradient(circle at 9px 9px, rgba(206, 232, 226, 0.72) 0px, rgba(84, 118, 112, 0.85) 2.2px, transparent 2.8px),
+      radial-gradient(circle at calc(100% - 9px) 9px, rgba(206, 232, 226, 0.72) 0px, rgba(84, 118, 112, 0.85) 2.2px, transparent 2.8px),
+      radial-gradient(circle at 9px calc(100% - 9px), rgba(206, 232, 226, 0.72) 0px, rgba(84, 118, 112, 0.85) 2.2px, transparent 2.8px),
+      radial-gradient(circle at calc(100% - 9px) calc(100% - 9px), rgba(206, 232, 226, 0.72) 0px, rgba(84, 118, 112, 0.85) 2.2px, transparent 2.8px),
+      linear-gradient(155deg, rgba(66, 98, 92, 0.64) 0%, rgba(28, 48, 45, 0.76) 54%, rgba(14, 26, 24, 0.86) 100%);
+    border: 1.2px solid rgba(154, 198, 188, 0.54);
+    box-shadow:
+      inset 0 1.5px 1px rgba(212, 244, 236, 0.44),
+      inset 0 -1.5px 3px rgba(4, 12, 11, 0.65),
+      0 10px 26px rgba(0, 0, 0, 0.56);
+  }
+
+  .game-shell[data-theme="factory"] .sound-btn,
+  .game-shell[data-theme="factory"] .integrity-hud,
+  .game-shell[data-theme="factory"] .levels-pill,
+  .game-shell[data-theme="factory"] .sheet-balance-bar {
+    background: linear-gradient(155deg, rgba(68, 102, 96, 0.68) 0%, rgba(18, 34, 32, 0.86) 100%);
+    border: 1.2px solid rgba(154, 198, 188, 0.58);
+    box-shadow: inset 0 1.5px 1px rgba(212, 244, 236, 0.44), 0 6px 18px rgba(0, 0, 0, 0.52);
+  }
+
+  .game-shell[data-theme="factory"] .balance-sub,
+  .game-shell[data-theme="factory"] .store-hud-top {
+    background: rgba(10, 22, 20, 0.58);
+    border-color: rgba(146, 192, 182, 0.40);
+  }
+
+  .game-shell[data-theme="factory"] .chip-card.selected {
+    background:
+      radial-gradient(circle at 9px 9px, rgba(255, 240, 180, 0.85) 0px, rgba(164, 110, 28, 0.9) 2.2px, transparent 2.8px),
+      radial-gradient(circle at calc(100% - 9px) 9px, rgba(255, 240, 180, 0.85) 0px, rgba(164, 110, 28, 0.9) 2.2px, transparent 2.8px),
+      linear-gradient(155deg, rgba(255, 212, 112, 0.28) 0%, rgba(62, 76, 56, 0.68) 55%, rgba(22, 34, 28, 0.84) 100%);
+    border: 1.5px solid rgba(255, 226, 128, 0.88);
+    box-shadow: inset 0 1.5px 1px rgba(255, 248, 214, 0.56), 0 0 22px rgba(255, 198, 66, 0.36);
+  }
+
+  .game-shell[data-theme="factory"] .chip-card-lvl { color: #b8d8d0; }
+  .game-shell[data-theme="factory"] .nav-btn { color: #a8cbc2; }
+  .game-shell[data-theme="factory"] .nav-btn.active {
+    background: linear-gradient(165deg, rgba(126, 182, 166, 0.32) 0%, rgba(255, 188, 64, 0.16) 100%);
+    border-color: rgba(182, 224, 212, 0.62);
+  }
+
+  .game-shell[data-theme="factory"] .sheet-layer.has-open {
+    background: linear-gradient(170deg, rgba(64, 108, 98, 0.16) 0%, rgba(12, 26, 24, 0.56) 52%, rgba(5, 12, 11, 0.72) 100%);
+  }
+
+  .game-shell[data-theme="factory"] .item-card,
+  .game-shell[data-theme="factory"] .setting-card,
+  .game-shell[data-theme="factory"] .loc-card,
+  .game-shell[data-theme="factory"] .modal-card {
+    background: linear-gradient(150deg, rgba(62, 98, 90, 0.34), rgba(12, 24, 22, 0.74));
+    border-color: rgba(146, 194, 184, 0.36);
+  }
+
+  .game-shell[data-theme="factory"] .toast {
+    background: linear-gradient(148deg, rgba(58, 92, 86, 0.72), rgba(10, 22, 20, 0.92));
+    border-color: rgba(154, 212, 198, 0.72);
+  }
+
+  /* ==================== LIGHT / DARK / AUTO COLOR MODE & WEAK-HW PERF-LITE ==================== */
+  .theme-seg-group {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    padding: 4px;
+    border-radius: 14px;
+    background: rgba(8, 5, 3, 0.42);
+    border: 1px solid rgba(255, 248, 236, 0.18);
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.36);
+  }
+
+  .theme-seg-btn {
+    padding: 7px 6px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #d6c5b2;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.12s;
+  }
+
+  .theme-seg-btn:active { transform: scale(0.95); }
+
+  .theme-seg-btn.active {
+    background: linear-gradient(160deg, rgba(255, 224, 134, 0.30), rgba(255, 168, 42, 0.22));
+    border-color: rgba(255, 240, 186, 0.68);
+    color: #fffaf0;
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.50), 0 3px 10px rgba(0, 0, 0, 0.30);
+  }
+
+  /* ---- SLEEK DARK NIGHT MODE OVERRIDES ACROSS ALL 4 LOCATIONS (Matches Night Renders!) ---- */
+  body[data-mode="dark"] {
+    background: #05070b;
+  }
+
+  /* Classic Night: Warm candlelit walnut with realistic midtone lift (never crushed black!) */
+  .game-shell[data-mode="dark"][data-theme="classic"] .mood-overlay {
+    background:
+      radial-gradient(ellipse at 50% 38%, rgba(255, 210, 128, 0.16) 0%, rgba(18, 8, 3, 0.30) 68%, rgba(8, 3, 1, 0.54) 100%),
+      linear-gradient(180deg, rgba(10, 4, 2, 0.40) 0%, rgba(0, 0, 0, 0.04) 28%, rgba(0, 0, 0, 0.08) 72%, rgba(8, 3, 1, 0.46) 100%);
+  }
+
+  .game-shell[data-mode="dark"] .balance-card,
+  .game-shell[data-mode="dark"] .store-hud-btn,
+  .game-shell[data-mode="dark"] .sound-btn,
+  .game-shell[data-mode="dark"] .status-card,
+  .game-shell[data-mode="dark"] .chip-card,
+  .game-shell[data-mode="dark"] .integrity-hud,
+  .game-shell[data-mode="dark"] .levels-pill {
+    background: linear-gradient(155deg, rgba(44, 30, 22, 0.56) 0%, rgba(16, 10, 7, 0.78) 100%);
+    border-color: rgba(255, 232, 206, 0.26);
+    box-shadow:
+      inset 0 1px 1px rgba(255, 244, 228, 0.28),
+      inset 0 -1px 2px rgba(0, 0, 0, 0.55),
+      0 8px 22px rgba(0, 0, 0, 0.58);
+  }
+
+  .game-shell[data-mode="dark"] .balance-sub,
+  .game-shell[data-mode="dark"] .store-hud-top {
+    background: rgba(8, 5, 3, 0.62);
+    border-color: rgba(255, 234, 208, 0.18);
+  }
+
+  .game-shell[data-mode="dark"] .bottom-nav {
+    background: linear-gradient(160deg, rgba(38, 26, 18, 0.64) 0%, rgba(10, 6, 4, 0.88) 100%);
+    border-color: rgba(255, 236, 212, 0.24);
+    box-shadow: inset 0 1px 1px rgba(255, 246, 232, 0.30), 0 12px 30px rgba(0, 0, 0, 0.72);
+  }
+
+  .game-shell[data-mode="dark"] .sheet-layer.has-open {
+    background: linear-gradient(170deg, rgba(16, 12, 10, 0.42) 0%, rgba(8, 6, 5, 0.66) 52%, rgba(4, 3, 3, 0.78) 100%);
+  }
+
+  .game-shell[data-mode="dark"] .sheet-panel,
+  .game-shell[data-mode="dark"] .sheet-balance-bar,
+  .game-shell[data-mode="dark"] .modal-card {
+    background: linear-gradient(162deg, rgba(30, 20, 15, 0.88) 0%, rgba(10, 7, 5, 0.95) 100%);
+    border-color: rgba(255, 236, 212, 0.26);
+    box-shadow: inset 0 1px 1px rgba(255, 246, 232, 0.26), 0 20px 52px rgba(0, 0, 0, 0.76);
+  }
+
+  .game-shell[data-mode="dark"] .item-card,
+  .game-shell[data-mode="dark"] .setting-card,
+  .game-shell[data-mode="dark"] .loc-card {
+    background: linear-gradient(150deg, rgba(255, 240, 224, 0.08), rgba(10, 7, 5, 0.72));
+    border-color: rgba(255, 236, 212, 0.18);
+  }
+
+  /* Winter Night: Starry aurora sky + Deep frosted midnight navy-slate Liquid Glass */
+  body[data-mode="dark"][data-theme="winter"] {
+    background: radial-gradient(circle at 50% 24%, #0f203a 0%, #040914 78%);
+  }
+
+  .game-shell[data-mode="dark"][data-theme="winter"] .mood-overlay {
+    background:
+      radial-gradient(ellipse at 50% 38%, rgba(182, 226, 255, 0.16) 0%, rgba(8, 18, 38, 0.16) 78%),
+      linear-gradient(180deg, rgba(6, 15, 32, 0.30) 0%, rgba(0, 0, 0, 0) 26%, rgba(0, 0, 0, 0) 74%, rgba(6, 13, 28, 0.36) 100%);
+  }
+
+  .game-shell[data-mode="dark"][data-theme="winter"] .balance-card,
+  .game-shell[data-mode="dark"][data-theme="winter"] .store-hud-btn,
+  .game-shell[data-mode="dark"][data-theme="winter"] .sound-btn,
+  .game-shell[data-mode="dark"][data-theme="winter"] .status-card,
+  .game-shell[data-mode="dark"][data-theme="winter"] .chip-card,
+  .game-shell[data-mode="dark"][data-theme="winter"] .integrity-hud,
+  .game-shell[data-mode="dark"][data-theme="winter"] .levels-pill {
+    background:
+      radial-gradient(circle at 0% 0%, rgba(164, 216, 255, 0.22) 0%, transparent 48%),
+      linear-gradient(155deg, rgba(44, 70, 102, 0.60) 0%, rgba(16, 28, 46, 0.80) 100%);
+    border-color: rgba(164, 212, 248, 0.42);
+    box-shadow: inset 0 1.2px 1.5px rgba(214, 238, 255, 0.38), 0 8px 22px rgba(4, 10, 24, 0.56);
+  }
+
+  .game-shell[data-mode="dark"][data-theme="winter"] .bottom-nav {
+    background: linear-gradient(160deg, rgba(36, 58, 86, 0.68) 0%, rgba(12, 22, 38, 0.88) 100%);
+    border-color: rgba(168, 214, 248, 0.40);
+  }
+
+  .game-shell[data-mode="dark"][data-theme="winter"] .sheet-panel,
+  .game-shell[data-mode="dark"][data-theme="winter"] .sheet-balance-bar,
+  .game-shell[data-mode="dark"][data-theme="winter"] .modal-card {
+    background: linear-gradient(162deg, rgba(24, 42, 66, 0.90) 0%, rgba(10, 19, 34, 0.96) 100%);
+    border-color: rgba(164, 214, 248, 0.40);
+  }
+
+  .game-shell[data-mode="dark"][data-theme="winter"] .item-card,
+  .game-shell[data-mode="dark"][data-theme="winter"] .setting-card,
+  .game-shell[data-mode="dark"][data-theme="winter"] .loc-card {
+    background: linear-gradient(150deg, rgba(140, 196, 244, 0.11), rgba(10, 20, 36, 0.72));
+    border-color: rgba(162, 210, 246, 0.24);
+  }
+
+  .game-shell[data-mode="dark"][data-theme="winter"] .chip-card.selected {
+    background: linear-gradient(155deg, rgba(212, 162, 68, 0.38) 0%, rgba(92, 62, 22, 0.76) 100%);
+    border-color: rgba(255, 226, 134, 0.90);
+  }
+
+  /* Summer Night: Starry garden pergola + Deep twilight indigo-charcoal Liquid Glass */
+  body[data-mode="dark"][data-theme="summer"] {
+    background: radial-gradient(circle at 50% 24%, #141e32 0%, #05080f 78%);
+  }
+
+  .game-shell[data-mode="dark"][data-theme="summer"] .mood-overlay {
+    background:
+      radial-gradient(ellipse at 50% 34%, rgba(255, 226, 158, 0.17) 0%, rgba(10, 16, 28, 0.16) 78%),
+      linear-gradient(180deg, rgba(8, 14, 26, 0.28) 0%, rgba(0, 0, 0, 0) 26%, rgba(0, 0, 0, 0) 74%, rgba(8, 12, 22, 0.36) 100%);
+  }
+
+  .game-shell[data-mode="dark"][data-theme="summer"] .balance-card,
+  .game-shell[data-mode="dark"][data-theme="summer"] .store-hud-btn,
+  .game-shell[data-mode="dark"][data-theme="summer"] .sound-btn,
+  .game-shell[data-mode="dark"][data-theme="summer"] .status-card,
+  .game-shell[data-mode="dark"][data-theme="summer"] .chip-card,
+  .game-shell[data-mode="dark"][data-theme="summer"] .integrity-hud,
+  .game-shell[data-mode="dark"][data-theme="summer"] .levels-pill {
+    background: linear-gradient(155deg, rgba(40, 48, 66, 0.64) 0%, rgba(16, 20, 30, 0.84) 100%);
+    border-color: rgba(226, 214, 194, 0.32);
+    box-shadow: inset 0 1px 1.2px rgba(255, 244, 224, 0.28), 0 8px 22px rgba(4, 8, 16, 0.58);
+  }
+
+  .game-shell[data-mode="dark"][data-theme="summer"] .bottom-nav {
+    background: linear-gradient(160deg, rgba(34, 40, 56, 0.72) 0%, rgba(12, 16, 24, 0.90) 100%);
+    border-color: rgba(230, 216, 192, 0.32);
+  }
+
+  .game-shell[data-mode="dark"][data-theme="summer"] .sheet-panel,
+  .game-shell[data-mode="dark"][data-theme="summer"] .sheet-balance-bar,
+  .game-shell[data-mode="dark"][data-theme="summer"] .modal-card {
+    background: linear-gradient(162deg, rgba(24, 30, 44, 0.90) 0%, rgba(10, 13, 22, 0.96) 100%);
+    border-color: rgba(226, 214, 192, 0.30);
+  }
+
+  .game-shell[data-mode="dark"][data-theme="summer"] .item-card,
+  .game-shell[data-mode="dark"][data-theme="summer"] .setting-card,
+  .game-shell[data-mode="dark"][data-theme="summer"] .loc-card {
+    background: linear-gradient(150deg, rgba(220, 212, 198, 0.08), rgba(10, 14, 24, 0.74));
+    border-color: rgba(220, 210, 194, 0.20);
+  }
+
+  .game-shell[data-mode="dark"][data-theme="summer"] .chip-card.selected {
+    background: linear-gradient(155deg, rgba(214, 164, 68, 0.36) 0%, rgba(86, 56, 20, 0.76) 100%);
+    border-color: rgba(255, 226, 132, 0.90);
+  }
+
+  /* Factory Night: Deep obsidian riveted steel + emerald reactor midnight ambiance */
+  body[data-mode="dark"][data-theme="factory"] {
+    background: radial-gradient(circle at 50% 24%, #0d1c1a 0%, #030707 78%);
+  }
+
+  .game-shell[data-mode="dark"][data-theme="factory"] .mood-overlay {
+    background:
+      radial-gradient(ellipse at 50% 40%, rgba(118, 246, 180, 0.14) 0%, rgba(5, 12, 12, 0.32) 74%, rgba(3, 8, 8, 0.56) 100%),
+      linear-gradient(180deg, rgba(4, 10, 10, 0.42) 0%, rgba(0, 0, 0, 0.04) 28%, rgba(0, 0, 0, 0.08) 74%, rgba(4, 9, 9, 0.48) 100%);
+  }
+
+  .game-shell[data-mode="dark"][data-theme="factory"] .balance-card,
+  .game-shell[data-mode="dark"][data-theme="factory"] .store-hud-btn,
+  .game-shell[data-mode="dark"][data-theme="factory"] .status-card,
+  .game-shell[data-mode="dark"][data-theme="factory"] .chip-card,
+  .game-shell[data-mode="dark"][data-theme="factory"] .bottom-nav,
+  .game-shell[data-mode="dark"][data-theme="factory"] .sheet-panel {
+    background:
+      radial-gradient(circle at 9px 9px, rgba(176, 210, 202, 0.64) 0px, rgba(58, 86, 80, 0.85) 2.2px, transparent 2.8px),
+      radial-gradient(circle at calc(100% - 9px) 9px, rgba(176, 210, 202, 0.64) 0px, rgba(58, 86, 80, 0.85) 2.2px, transparent 2.8px),
+      radial-gradient(circle at 9px calc(100% - 9px), rgba(176, 210, 202, 0.64) 0px, rgba(58, 86, 80, 0.85) 2.2px, transparent 2.8px),
+      radial-gradient(circle at calc(100% - 9px) calc(100% - 9px), rgba(176, 210, 202, 0.64) 0px, rgba(58, 86, 80, 0.85) 2.2px, transparent 2.8px),
+      linear-gradient(155deg, rgba(34, 52, 50, 0.78) 0%, rgba(14, 24, 23, 0.88) 54%, rgba(7, 13, 13, 0.94) 100%);
+    border-color: rgba(126, 166, 158, 0.42);
+  }
+
+  .game-shell[data-mode="dark"][data-theme="factory"] .chip-card.selected {
+    background:
+      radial-gradient(circle at 9px 9px, rgba(255, 240, 180, 0.85) 0px, rgba(164, 110, 28, 0.9) 2.2px, transparent 2.8px),
+      radial-gradient(circle at calc(100% - 9px) 9px, rgba(255, 240, 180, 0.85) 0px, rgba(164, 110, 28, 0.9) 2.2px, transparent 2.8px),
+      linear-gradient(155deg, rgba(212, 164, 70, 0.34) 0%, rgba(44, 52, 36, 0.78) 55%, rgba(14, 22, 18, 0.90) 100%);
+    border-color: rgba(255, 224, 126, 0.88);
+  }
+
+  /* Darker Splash Screen Adaptation in Dark Mode */
+  .game-shell[data-mode="dark"] .splash-circle-btn,
+  .game-shell[data-mode="dark"] .splash-meta-pill,
+  .game-shell[data-mode="dark"] .splash-prog-pill,
+  .game-shell[data-mode="dark"] .splash-tagline,
+  .game-shell[data-mode="dark"] .splash-foot-btn {
+    background: linear-gradient(155deg, rgba(28, 34, 48, 0.66), rgba(10, 14, 22, 0.86));
+    border-color: rgba(216, 228, 246, 0.34);
+  }
+
+  .game-shell[data-mode="dark"][data-theme="classic"] .splash-screen {
+    background-image:
+      repeating-conic-gradient(from 0deg at 50% 45%, rgba(255, 178, 64, 0.09) 0deg 10deg, transparent 10deg 20deg),
+      radial-gradient(circle at 50% 44%, #822806 0%, #3d0c02 54%, #140301 100%);
+  }
+
+  /* ==================== WEAK-HARDWARE ADAPTIVE PERF-LITE MODE & CSS CONTAINMENT ==================== */
+  .hud-row, .status-row, .levels-section, .bottom-nav-wrap {
+    contain: layout style;
+  }
+
+  .game-shell.perf-lite {
+    --blur-sm: none;
+    --blur-md: none;
+    --blur-lg: none;
+  }
+
+  .game-shell.perf-lite .sheet-layer.has-open,
+  .game-shell.perf-lite .modal-backdrop.open,
+  .game-shell.perf-lite .pwa-banner {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .game-shell.perf-lite .splash-rays,
+  .game-shell.perf-lite .splash-btn,
+  .game-shell.perf-lite .splash-flake,
+  .game-shell.perf-lite .logo-sparkle,
+  .game-shell.perf-lite .xmas-bulb,
+  .game-shell.perf-lite .toxic-mist span {
+    animation: none !important;
+  }
+
+  /* ==================== WEBKIT / iOS / MOBILE GPU-FAST LIQUID GLASS PROFILE ====================
+     Eliminates all simultaneous live CABackdropLayer blur passes over animated <canvas> layers on
+     BOTH iPhone AND MacBook Safari (preventing 25 FPS iOS / 52 FPS macOS CoreAnimation stalls!)
+     while preserving full Liquid Glass specular aesthetics, Winter frost, and genuine backdrop-filter
+     blur on open sheets / modals / PWA banner (where background <canvas> pauses cleanly!). */
+  .game-shell.webkit-gpu-fast .balance-card,
+  .game-shell.webkit-gpu-fast .store-hud-btn,
+  .game-shell.webkit-gpu-fast .sound-btn,
+  .game-shell.webkit-gpu-fast .status-card,
+  .game-shell.webkit-gpu-fast .integrity-hud,
+  .game-shell.webkit-gpu-fast .levels-pill,
+  .game-shell.webkit-gpu-fast .chip-card,
+  .game-shell.webkit-gpu-fast .combo-pill,
+  .game-shell.webkit-gpu-fast .daily-banner,
+  .game-shell.webkit-gpu-fast .variant-pill,
+  .game-shell.webkit-gpu-fast .acid-timer-pill,
+  .game-shell.webkit-gpu-fast .bottom-nav,
+  .game-shell.webkit-gpu-fast .perf-hud,
+  .game-shell.webkit-gpu-fast .sheet-panel {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .game-shell.ios-mobile .balance-card,
+  .game-shell.ios-mobile .store-hud-btn,
+  .game-shell.ios-mobile .status-card,
+  .game-shell.ios-mobile .chip-card,
+  .game-shell.ios-mobile .bottom-nav {
+    box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, 0.42), 0 6px 16px rgba(0, 0, 0, 0.42);
+  }
+
+  /* Zero per-frame decorative SVG/overlay CSS animations & zero CSS filter: drop-shadow passes on iOS/mobile! */
+  .game-shell.ios-mobile .logo-sparkle,
+  .game-shell.ios-mobile .xmas-bulb,
+  .game-shell.ios-mobile .santa-hat-svg,
+  .game-shell.ios-mobile .xmas-stocking,
+  .game-shell.ios-mobile .mood-overlay::after,
+  .game-shell.ios-mobile .overdrive-cta.visible,
+  .game-shell.ios-mobile .variant-pill.burnt,
+  .game-shell.ios-mobile .toxic-mist span,
+  .game-shell.ios-mobile .status-toxic.overdrive-ready,
+  .game-shell.ios-mobile .status-toxic.overdrive-active .status-icon svg {
+    animation: none !important;
+  }
+
+  .game-shell.ios-mobile .coin-icon,
+  .game-shell.ios-mobile .status-toxic .status-icon svg,
+  .game-shell.ios-mobile .card-drip,
+  .game-shell.ios-mobile .nav-btn.active svg,
+  .game-shell.ios-mobile .chip-card-img:not(.locked) {
+    filter: none !important;
+  }
+
+  .game-shell.ios-mobile .chip-card.locked .chip-card-img {
+    filter: none !important;
+    opacity: 0.42;
+  }
+
+  /* ==================== TRUE WIDE-GAMUT DISPLAY-P3 & HDR ENHANCEMENT (ZERO FULL-SCREEN FILTER FLATTENING!) ==================== */
+  .game-shell.hdr-on .balance-val {
+    text-shadow: 0 0 16px rgba(255, 240, 178, 0.52), 0 2px 8px rgba(0, 0, 0, 0.54);
+  }
+
+  .game-shell.hdr-on .chip-card.selected {
+    box-shadow:
+      inset 0 2px 2px rgba(255, 255, 245, 0.92),
+      0 0 26px rgba(255, 212, 72, 0.62),
+      0 6px 18px rgba(0, 0, 0, 0.42);
+  }
+
+  .game-shell.hdr-on .integrity-fill {
+    box-shadow: 0 0 12px rgba(255, 224, 96, 0.92);
+  }
+
+  @supports (color: color(display-p3 1 0.8 0.2)) {
+    .game-shell.hdr-on .balance-val {
+      color: color(display-p3 1 0.99 0.94);
+    }
+    .game-shell.hdr-on .click-stat {
+      color: color(display-p3 1 0.89 0.42);
+    }
+    .game-shell.hdr-on .diamond-stat {
+      color: color(display-p3 0.52 0.94 1);
+    }
+    .game-shell.hdr-on .status-toxic .status-bar-fill {
+      background: linear-gradient(90deg, color(display-p3 0.15 0.98 0.35), color(display-p3 0.62 1 0.48));
+      box-shadow: 0 0 14px color(display-p3 0.28 1 0.45);
+    }
+    .game-shell.hdr-on .integrity-fill {
+      background: linear-gradient(90deg, color(display-p3 1 0.68 0.06), color(display-p3 1 0.97 0.58));
+    }
+    .game-shell.hdr-on .splash-btn {
+      box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.72), 0 10px 28px color(display-p3 1 0.52 0.04 / 0.55);
+    }
+  }
+
+  /* ==================== HDR (WebGPU EDR) DIAGNOSTIC & CALIBRATION TEST UI ==================== */
+  .hdr-backend-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 9.5px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    border: 1px solid rgba(255, 210, 120, 0.38);
+    background: rgba(255, 190, 72, 0.16);
+    color: #ffe29e;
+  }
+
+  .hdr-backend-badge.edr {
+    border-color: rgba(110, 240, 255, 0.62);
+    background: rgba(24, 152, 198, 0.28);
+    color: #b8f8ff;
+  }
+
+  .hdr-test-btn {
+    width: 100%;
+    margin-top: 8px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 245, 225, 0.24);
+    background: linear-gradient(160deg, rgba(255, 248, 234, 0.14), rgba(20, 16, 12, 0.44));
+    color: #fff4dd;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .hdr-test-btn:active { transform: scale(0.98); }
+
+  .hdr-test-panel {
+    margin-top: 8px;
+    padding: 10px;
+    border-radius: 14px;
+    background: #0b0d12;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .hdr-diag-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+    color: #d6deea;
+    flex-wrap: wrap;
+  }
+
+  .hdr-diag-reason {
+    font-size: 10.5px;
+    line-height: 1.35;
+    color: #f6c982;
+    background: rgba(255, 178, 64, 0.10);
+    border: 1px solid rgba(255, 178, 64, 0.24);
+    border-radius: 9px;
+    padding: 5px 8px;
+  }
+
+  .hdr-cal-grid {
+    display: grid;
+    grid-template-columns: 1fr 4fr;
+    gap: 6px;
+    align-items: stretch;
+  }
+
+  .hdr-sdr-swatch {
+    height: 54px;
+    border-radius: 8px;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color-scheme: light;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 4px;
+  }
+
+  .hdr-sdr-swatch span {
+    font-size: 9px;
+    font-weight: 900;
+    color: #16181e !important;
+    letter-spacing: 0.02em;
+  }
+
+  .hdr-webgpu-wrap {
+    height: 54px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    background: #000000;
+    position: relative;
+  }
+
+  #hdr-test-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+  }
+
+  .hdr-cal-labels {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+    text-align: center;
+    font-size: 10px;
+    font-weight: 800;
+    color: #c2ccd9;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hdr-cal-hint {
+    font-size: 10px;
+    line-height: 1.35;
+    color: #9ba7b8;
+  }
+
+  /* ==================== LIVE LIQUID GLASS PERFORMANCE HUD OVERLAY ==================== */
+  .perf-hud {
+    position: absolute;
+    top: var(--perf-hud-top, 204px);
+    left: 10px;
+    right: 10px;
+    z-index: 46;
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 9px;
+    padding: 6px 10px;
+    border-radius: 15px;
+    background: linear-gradient(155deg, rgba(22, 26, 36, 0.82) 0%, rgba(10, 13, 20, 0.90) 100%);
+    backdrop-filter: blur(12px) saturate(160%);
+    -webkit-backdrop-filter: blur(12px) saturate(160%);
+    border: 1px solid rgba(255, 248, 232, 0.30);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.32), 0 8px 20px rgba(0, 0, 0, 0.48);
+    pointer-events: none;
+    font-variant-numeric: tabular-nums;
+    contain: layout style paint;
+  }
+
+  .perf-hud.open {
+    display: flex;
+  }
+
+  /* Keep Performance HUD cleanly out of the way whenever Settings / Store / Shop sheets are open */
+  .game-shell.sheet-open .perf-hud {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .game-shell[data-theme="winter"] .perf-hud {
+    background: linear-gradient(155deg, rgba(22, 42, 68, 0.84) 0%, rgba(10, 20, 36, 0.92) 100%);
+    border-color: rgba(176, 224, 255, 0.46);
+  }
+
+  .game-shell[data-theme="factory"] .perf-hud {
+    background: linear-gradient(155deg, rgba(16, 36, 33, 0.86) 0%, rgba(8, 18, 17, 0.94) 100%);
+    border-color: rgba(132, 214, 190, 0.44);
+  }
+
+  .perf-hud-left {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .perf-hud-top-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  .perf-fps-num {
+    font-size: 14px;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    color: #74ff92;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .perf-fps-num.warn { color: #ffd452; }
+  .perf-fps-num.bad { color: #ff6e5a; }
+
+  .perf-hz-tag {
+    font-size: 8.5px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    padding: 1.5px 5.5px;
+    border-radius: 999px;
+    background: rgba(114, 232, 255, 0.18);
+    border: 1px solid rgba(146, 236, 255, 0.46);
+    color: #c2f4ff;
+    white-space: nowrap;
+  }
+
+  .perf-load-wrap {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .perf-load-txt {
+    font-size: 10px;
+    font-weight: 800;
+    color: #f4eadc;
+    white-space: nowrap;
+  }
+
+  .perf-load-bar {
+    width: 42px;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  .perf-load-fill {
+    height: 100%;
+    width: 12%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #5cff82, #ffe05c);
+    transition: width 0.18s linear;
+  }
+
+  .perf-res-line {
+    font-size: 9px;
+    font-weight: 700;
+    color: rgba(232, 224, 212, 0.88);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .perf-hud-graph-box {
+    position: relative;
+    width: 108px;
+    height: 34px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.44);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  #perf-hud-graph {
+    display: block;
+    width: 108px;
+    height: 34px;
+  }
+
+  /* Shift floating stage pills neatly below Perf HUD when enabled so ZERO text overlaps! */
+  .game-shell.perf-hud-on .combo-pill { top: 122px; }
+  .game-shell.perf-hud-on .variant-pill { top: 152px; }
+
+  /* Two-column segmented switcher for 60 / 120 FPS in Settings */
+  .fps-seg-group {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    padding: 4px;
+    border-radius: 14px;
+    background: rgba(8, 5, 3, 0.42);
+    border: 1px solid rgba(255, 248, 236, 0.18);
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.36);
+  }
+
+  /* Sleek Settings Footer Card (Version 0.5 + HDR + Display-P3 info) */
+  .settings-footer-card {
+    margin-top: 8px;
+    padding: 12px 13px;
+    border-radius: 16px;
+    background: linear-gradient(155deg, rgba(255, 248, 232, 0.08), rgba(10, 8, 6, 0.44));
+    border: 1px solid rgba(255, 244, 220, 0.20);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    text-align: center;
+  }
+
+  .settings-footer-ver {
+    font-size: 12.5px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    color: #fff6dc;
+  }
+
+  .settings-footer-p3 {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin: 0 auto;
+    padding: 3.5px 10px;
+    border-radius: 999px;
+    background: linear-gradient(145deg, rgba(84, 240, 140, 0.18), rgba(76, 198, 255, 0.18));
+    border: 1px solid rgba(142, 244, 196, 0.46);
+    color: #d6ffea;
+    font-size: 10.5px;
+    font-weight: 800;
+  }
+
+  .settings-footer-meta {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+
+  @keyframes toastIn {
+    from { opacity: 0; transform: translateY(-10px) scale(0.94); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  @keyframes toastOut {
+    to { opacity: 0; transform: translateY(-8px) scale(0.96); }
+  }
+
+  /* Short-screen adaptation */
+  @media (max-height: 700px) {
+    .logo-svg { width: 236px; }
+    .balance-val { font-size: 21px; }
+    .status-timer { font-size: 15px; }
+    .chip-card-img-wrap { width: 42px; height: 36px; }
+  }

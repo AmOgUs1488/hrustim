@@ -1,9 +1,19 @@
 /* ХРУСТИМ! Offline-First Service Worker (GitHub Pages + iOS Safari PWA compatible) */
-const CACHE_NAME = 'hrustim-pwa-v0.6.6-beta-r3';
+const CACHE_NAME = 'hrustim-pwa-v0.7.0-beta';
 const PRECACHE_URLS = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './css/base.css',
+  './css/themes.css',
+  './js/assets.js',
+  './js/config.js',
+  './js/audio-haptics.js',
+  './js/hdr-fx.js',
+  './js/scene-props.js',
+  './js/chip-physics.js',
+  './js/ui-sheets.js',
+  './js/progression-boot.js',
   './icons/apple-touch-icon-180.png',
   './icons/apple-touch-icon-167.png',
   './icons/icon-192.png',
