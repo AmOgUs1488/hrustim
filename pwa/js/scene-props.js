@@ -2502,9 +2502,9 @@
         fg.density = 0.96;
         fg.puffs.length = 0;
         fg.jetStreaks.length = 0;
-        const seedPuffs = (perfState.lite || isTouchMobile) ? 28 : 48;
+        const seedPuffs = (perfState.lite || isTouchMobile) ? 34 : 58;
         for (let i = 0; i < seedPuffs; i++) {
-          spawnFactoryGasPuff(vg, 0.02 + (i / seedPuffs) * 0.90);
+          spawnFactoryGasPuff(vg, 0.01 + (i / seedPuffs) * 0.88);
         }
         for (let i = 0; i < 12; i++) {
           spawnFactoryJetStreak(vg, 0.05 + (i / 12) * 0.86);
@@ -2946,55 +2946,149 @@
     stepAndDrawFactoryGasBack(dt, nowSec);
   }
 
+  function stepFactoryGasPuffPhysics(p, dt, nowSec, fgGeom, flaskG, isDispersing) {
+    const drag = Math.pow(isDispersing ? 0.976 : 0.986, dt * 60);
+    // Real buoyant jet aerodynamics: pressurized horizontal momentum dominates near the nozzle mouth (0..0.55s)
+    // so the dense jet slams across the room into the opposite bioreactor flask, then buoyancy smoothly ramps up
+    // lifting the rebounding & billowing gas clouds upward to disperse toward the ceiling!
+    const buoyRamp = isDispersing ? 0.92 : Math.min(1, Math.pow(p.age / 0.65, 1.35));
+    const buoy = p.buoyancy * buoyRamp;
+    p.vx *= drag;
+    p.vy = p.vy * drag - buoy * dt;
+
+    // Gentle turbulent eddies & buoyant thermal swirl
+    const swirlX = Math.sin(nowSec * 1.9 + p.swirlPhase + p.age * 1.1) * (isDispersing ? 16 : 12);
+    const swirlY = Math.cos(nowSec * 1.5 + p.swirlPhase) * 8;
+    p.x += (p.vx + p.driftX + swirlX) * dt;
+    p.y += (p.vy + p.driftY + swirlY) * dt;
+    p.rot += p.vrot * (isDispersing ? 0.55 : 1.0) * dt;
+    if (p.greenFlash > 0) p.greenFlash = Math.max(0, p.greenFlash - dt * 0.45);
+
+    const ageFrac = Math.min(1, p.age / Math.max(0.1, p.maxAge));
+    const curR = p.r0 + p.grow * Math.pow(ageFrac, 0.78);
+    const hitR = Math.min(34, curR * 0.42);
+
+    // 1. REAL COLLISION WITH OPPOSITE GLOWING GREEN BIOREACTOR FLASK & SHELF!
+    if (flaskG) {
+      const flaskL = Math.min(flaskG.jarL, stageW - 34);
+      const flaskTop = flaskG.jarT - 26;
+      const flaskBot = flaskG.jarB + 18;
+      // Front glass wall of the bioreactor flask -> deflects rightward gas jet backward & UPWARD with green bounce light!
+      if (p.x + hitR > flaskL && p.y > flaskTop && p.y < flaskBot && p.vx > -10) {
+        p.x = flaskL - hitR;
+        const imp = Math.max(48, Math.abs(p.vx));
+        p.vx = -imp * (0.36 + (p.swirlPhase % 0.22)) - 26;
+        // Occasional lower glancing curl vs main buoyant upward splash off curved glass cylinder
+        if (p.isEddy && p.y > (flaskTop + flaskBot) * 0.52) {
+          p.vy += imp * 0.14;
+        } else {
+          p.vy = Math.min(p.vy, -14) - imp * (0.38 + (p.swirlPhase % 0.18)) - 24;
+        }
+        p.vrot += (p.swirlPhase > Math.PI ? 1 : -1) * 1.6;
+        p.greenFlash = 1.0;
+        p.collidedFlask = true;
+      }
+      // Underside of the bioreactor metal shelf -> eddies deflect left and curl up around the shelf edge
+      const shelfY = flaskG.jarB + 12;
+      if (p.x + hitR > flaskL - 6 && p.y - hitR < shelfY + 10 && p.y > shelfY - 4 && p.vy < 0) {
+        p.y = shelfY + hitR + 2;
+        p.vy = Math.abs(p.vy) * 0.25 + 6;
+        p.vx -= 44;
+        p.greenFlash = Math.max(p.greenFlash, 0.65);
+      }
+      // Lower glass condenser & green beaker on right wall
+      const beakL = Math.min(flaskG.beakerL - 14, stageW - 36);
+      if (p.x + hitR > beakL && p.y > flaskBot && p.y < flaskG.beakerB + 14 && p.vx > 0) {
+        p.x = beakL - hitR;
+        p.vx = -Math.abs(p.vx) * 0.42 - 18;
+        p.vy -= 36;
+        p.greenFlash = Math.max(p.greenFlash, 0.85);
+        p.collidedFlask = true;
+      }
+    }
+
+    // 2. REAL WALL COLLISIONS (Right wall, Left wall, Workbench floor & Soft upper ceiling deflection)
+    if (p.x + hitR > stageW - 4) {
+      p.x = stageW - 4 - hitR;
+      const imp = Math.max(30, Math.abs(p.vx));
+      p.vx = -imp * 0.44 - 20;
+      p.vy -= imp * 0.26 + 22;
+      p.vrot = -p.vrot * 0.85 - 0.9;
+      p.collidedWall = true;
+    } else if (p.x - hitR < 4 && p.age > 0.24) {
+      p.x = 4 + hitR;
+      p.vx = Math.abs(p.vx) * 0.46 + 18;
+      p.vy -= 24;
+      p.vrot = -p.vrot * 0.85 + 0.8;
+      p.collidedWall = true;
+    }
+
+    // Lower workbench reflection
+    if (p.y + hitR > stageH - 22) {
+      p.y = stageH - 22 - hitR;
+      p.vy = -Math.abs(p.vy) * 0.35 - 28;
+      p.collidedWall = true;
+    }
+
+    // Soft aerodynamic flow around suspended chip so lower wisps curl organically over the chip silhouette
+    if (chipSize > 40 && !chipState.shattering) {
+      const cdx = p.x - chipCX;
+      const cdy = p.y - chipCY;
+      const minD = chipSize * 0.40 + hitR * 0.45;
+      const dSq = cdx * cdx + cdy * cdy;
+      if (dSq > 1 && dSq < minD * minD) {
+        const d = Math.sqrt(dSq);
+        const nx = cdx / d, ny = cdy / d;
+        p.x += nx * (minD - d) * 0.45;
+        p.y += ny * (minD - d) * 0.45;
+        p.vx += nx * 28 * dt;
+        p.vy += (ny * 28 - 22) * dt;
+      }
+    }
+  }
+
   function spawnFactoryGasPuff(g, initProgress = 0) {
     const fg = sceneEvent.factoryGas;
-    const maxPuffs = (perfState.lite || isTouchMobile) ? 42 : 70;
+    const maxPuffs = (perfState.lite || isTouchMobile) ? 50 : 84;
     if (fg.puffs.length >= maxPuffs) return;
-    // Slight upward-right pressurized plume rolling smoothly across the ENTIRE upper lab (x = 20 -> 390px) into the green reactor!
-    const isEddy = Math.random() < 0.15;
+    // Pressurized stream fires straight out of the new flanged iron exhaust pipe mouth (hits opposite flask & rises by buoyancy!)
+    const isEddy = Math.random() < 0.16;
     const ang = isEddy
       ? (0.16 + (Math.random() - 0.5) * 0.36)
-      : (-0.17 + (Math.random() - 0.5) * 0.24);
-    const spd = isEddy ? (70 + Math.random() * 65) : (235 + Math.random() * 115);
+      : (-0.03 + (Math.random() - 0.5) * 0.18);
+    const spd = isEddy ? (75 + Math.random() * 65) : (265 + Math.random() * 125);
     const p = {
-      x: g.nozzleX + (isEddy ? (8 + Math.random() * 18) : (6 + Math.random() * 16)),
-      y: g.nozzleY + (isEddy ? (6 + Math.random() * 14) : ((Math.random() - 0.5) * 10)),
+      x: g.nozzleX + (isEddy ? (4 + Math.random() * 14) : (-1 + Math.random() * 8)),
+      y: g.nozzleY + (Math.random() - 0.5) * 7,
       vx: Math.cos(ang) * spd,
       vy: Math.sin(ang) * spd,
-      r0: isEddy ? (16 + Math.random() * 8) : (18 + Math.random() * 10),
-      grow: isEddy ? (28 + Math.random() * 22) : (64 + Math.random() * 48),
+      buoyancy: isEddy ? (18 + Math.random() * 14) : (22 + Math.random() * 18),
+      r0: isEddy ? (18 + Math.random() * 8) : (18 + Math.random() * 10),
+      grow: isEddy ? (38 + Math.random() * 24) : (72 + Math.random() * 48),
       rot: Math.random() * Math.PI * 2,
-      vrot: (Math.random() - 0.5) * 0.95,
+      vrot: (Math.random() - 0.5) * 1.15,
       swirlPhase: Math.random() * Math.PI * 2,
-      alphaMax: isEddy ? (0.44 + Math.random() * 0.20) : (0.58 + Math.random() * 0.26),
+      alphaMax: isEddy ? (0.58 + Math.random() * 0.22) : (0.76 + Math.random() * 0.22),
       age: 0,
-      maxAge: isEddy ? (1.9 + Math.random() * 1.1) : (3.1 + Math.random() * 1.4),
+      maxAge: isEddy ? (2.4 + Math.random() * 1.0) : (3.6 + Math.random() * 1.5),
       dispersing: false,
       disperseAge: 0,
-      disperseDur: 3.8,
+      disperseDur: 4.0,
       driftX: 0,
       driftY: 0,
+      greenFlash: 0,
+      collidedFlask: false,
+      collidedWall: false,
       isEddy
     };
     if (initProgress > 0) {
+      const flaskG = getFactoryFlaskGeom();
       const simT = p.maxAge * initProgress;
-      const steps = Math.max(6, Math.round(simT / 0.08));
+      const steps = Math.max(6, Math.round(simT / 0.065));
       const sdt = simT / steps;
-      const drag = Math.pow(0.985, sdt * 60);
-      const ceilY = Math.max(66, g.nozzleY - 82);
       for (let s = 0; s < steps; s++) {
         p.age += sdt;
-        p.vx = p.vx * drag + (p.isEddy ? 4 : 18) * sdt;
-        p.vy = p.vy * drag - (p.isEddy ? 1.5 : 4.5) * sdt;
-        p.x += (p.vx + Math.sin(p.age * 2.1 + p.swirlPhase) * 12) * sdt;
-        p.y += (p.vy + Math.cos(p.age * 1.7 + p.swirlPhase) * 10) * sdt;
-        // Soft ceiling roll so billowing cloud spreads across upper-mid lab instead of clipping at y=0!
-        if (p.y < ceilY) {
-          p.y += (ceilY - p.y) * Math.min(1, sdt * 5.6);
-          p.vy = Math.max(p.vy, 5);
-          p.vx += 16 * sdt;
-        }
-        p.rot += p.vrot * sdt;
+        stepFactoryGasPuffPhysics(p, sdt, p.age, g, flaskG, false);
       }
     }
     fg.puffs.push(p);
@@ -3003,18 +3097,18 @@
   function spawnFactoryJetStreak(g, initProgress = 0) {
     const fg = sceneEvent.factoryGas;
     if (fg.jetStreaks.length >= 14) return;
-    const ang = -0.18 + (Math.random() - 0.5) * 0.14;
-    const spd = 230 + Math.random() * 95;
+    const ang = -0.04 + (Math.random() - 0.5) * 0.12;
+    const spd = 250 + Math.random() * 95;
     const st = {
-      x: g.nozzleX + 2,
+      x: g.nozzleX,
       y: g.nozzleY + (Math.random() - 0.5) * 4,
       vx: Math.cos(ang) * spd,
       vy: Math.sin(ang) * spd,
-      len: 18 + Math.random() * 20,
-      w: 2.2 + Math.random() * 2.4,
+      len: 16 + Math.random() * 18,
+      w: 2.0 + Math.random() * 2.2,
       ang,
       age: 0,
-      maxAge: 0.20 + Math.random() * 0.12
+      maxAge: 0.18 + Math.random() * 0.11
     };
     if (initProgress > 0) {
       const simT = st.maxAge * initProgress;
@@ -3044,16 +3138,16 @@
     fg.lastIntervalSec = nextInt;
     fg.cooldownSec = nextInt;
 
-    // Smoothly transition all active gas puffs into soft room-filling dissipation (no abrupt cut!)
+    // Smoothly transition all active gas puffs into buoyant upward dispersal (keeps wall/flask collisions active while rising!)
     for (let i = 0; i < fg.puffs.length; i++) {
       const p = fg.puffs[i];
       p.dispersing = true;
       p.disperseAge = 0;
-      p.disperseDur = 3.2 + Math.random() * 1.4;
-      p.vx *= 0.32;
-      p.vy *= 0.38;
-      p.driftX = (Math.random() - 0.38) * 34;
-      p.driftY = -(12 + Math.random() * 20);
+      p.disperseDur = 3.5 + Math.random() * 1.4;
+      p.vx *= 0.42;
+      p.vy *= 0.48;
+      p.driftX = (Math.random() - 0.50) * 24;
+      p.driftY = -(14 + Math.random() * 18);
       p.grow *= 1.32;
     }
 
@@ -3065,105 +3159,98 @@
     return true;
   }
 
+  // Pre-baked Factory scene color-graded 3D red industrial handwheel (day & night exposure + cool slate & emerald rim bounce!)
+  const factoryValveSpriteCache = { day: null, night: null };
+  function getFactoryValveSprite(isNight) {
+    const raw = chipImages.factoryValve;
+    if (!raw || !raw.complete || !raw.naturalWidth) return null;
+    const key = isNight ? 'night' : 'day';
+    if (factoryValveSpriteCache[key]) return factoryValveSpriteCache[key];
+
+    const c = document.createElement('canvas');
+    c.width = raw.naturalWidth;
+    c.height = raw.naturalHeight;
+    const g = c.getContext('2d');
+    g.drawImage(raw, 0, 0);
+
+    // 1. Factory moody teal-slate ambient color grade so the weathered crimson cast-iron blends 100% into bg_factory.jpg!
+    g.globalCompositeOperation = 'multiply';
+    g.fillStyle = isNight ? 'rgba(116, 134, 130, 0.94)' : 'rgba(140, 156, 152, 0.94)';
+    g.fillRect(0, 0, c.width, c.height);
+
+    // 2. Subtle dark laboratory ambient shadow + cool overhead sheen & subtle right-side emerald reactor bounce!
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = isNight ? 'rgba(12, 26, 25, 0.34)' : 'rgba(18, 34, 32, 0.22)';
+    g.fillRect(0, 0, c.width, c.height);
+
+    const rimG = g.createLinearGradient(0, 0, c.width, c.height * 0.65);
+    rimG.addColorStop(0.00, isNight ? 'rgba(176, 212, 206, 0.14)' : 'rgba(210, 236, 230, 0.18)');
+    rimG.addColorStop(0.48, 'rgba(0, 0, 0, 0)');
+    rimG.addColorStop(1.00, isNight ? 'rgba(64, 224, 126, 0.22)' : 'rgba(62, 210, 118, 0.14)');
+    g.fillStyle = rimG;
+    g.fillRect(0, 0, c.width, c.height);
+
+    // 3. Strictly restore crisp alpha mask (zero bounding box!)
+    g.globalCompositeOperation = 'destination-in';
+    g.drawImage(raw, 0, 0);
+
+    factoryValveSpriteCache[key] = c;
+    return c;
+  }
+
   function drawFactoryRedValve(fg, g, nowSec, isNight) {
-    const isMoving = fg.valveOpenAmt > 0.004 || Math.abs(fg.valveWobble) > 0.004;
-    if (!isMoving && !fg.leaking) return;
     const vx = g.vx;
     const vy = g.vy;
     const r = g.r;
     const rot = fg.valveAngle + fg.valveWobble;
+    const spr = getFactoryValveSprite(isNight);
 
     ctx.save();
     ctx.translate(vx, vy);
 
-    // Subtle pulsing interactive ring while leaking so the player immediately spots the tappable valve!
+    // Subtle pulsing interactive ring ONLY while leaking so the player knows to tap it!
     if (fg.leaking) {
       const pulse = 0.5 + 0.5 * Math.sin(nowSec * 5.2);
       ctx.save();
-      ctx.globalAlpha = 0.32 + pulse * 0.38;
+      ctx.globalAlpha = 0.34 + pulse * 0.36;
       ctx.strokeStyle = isNight ? '#76ffb0' : '#ffcf5c';
-      ctx.lineWidth = 2.0 + pulse * 1.2;
+      ctx.lineWidth = 2.0 + pulse * 1.1;
       ctx.beginPath();
-      ctx.arc(0, 0, r + 4.5 + pulse * 4.5, 0, Math.PI * 2);
+      ctx.arc(0, 0, r + 4.0 + pulse * 4.2, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
-    // Dark recessed pipe stem shadow behind the wheel so rotating spokes completely replace static background spokes
-    ctx.fillStyle = 'rgba(10, 14, 15, 0.88)';
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.94, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Rotate the 3D cast-iron crimson handwheel!
+    // Grounded 3D cast drop shadow onto the bare rusted iron pipe stem & tiled wall behind the wheel
     ctx.save();
-    ctx.rotate(rot);
-
-    // 6 tapered cast-iron spokes
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      ctx.save();
-      ctx.rotate(a);
-      const spG = ctx.createLinearGradient(0, -r * 0.12, 0, r * 0.12);
-      spG.addColorStop(0, '#c63d34');
-      spG.addColorStop(0.5, '#7e1c18');
-      spG.addColorStop(1, '#3b0b09');
-      ctx.fillStyle = spG;
-      ctx.beginPath();
-      ctx.moveTo(r * 0.20, -r * 0.11);
-      ctx.lineTo(r * 0.84, -r * 0.075);
-      ctx.lineTo(r * 0.84, r * 0.075);
-      ctx.lineTo(r * 0.20, r * 0.11);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // Outer cast-iron red rim ring
-    ctx.strokeStyle = '#8b211c';
-    ctx.lineWidth = Math.max(3.6, r * 0.20);
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.86, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // 6 molded outer grip ridges rotating with the wheel (makes spin unmistakably visible!)
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
-      const gx = Math.cos(a) * r * 0.96;
-      const gy = Math.sin(a) * r * 0.96;
-      ctx.fillStyle = '#a42b24';
-      ctx.beginPath();
-      ctx.arc(gx, gy, Math.max(2.2, r * 0.13), 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Central brass/steel hex hub nut
-    ctx.fillStyle = '#4e1411';
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.27, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#9aa8a4';
-    ctx.beginPath();
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      const px = Math.cos(a) * r * 0.15;
-      const py = Math.sin(a) * r * 0.15;
-      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
-    ctx.fill();
+    ctx.globalAlpha = isNight ? 0.62 : 0.50;
+    drawSprSafe(ctx, fxSprites.shadowSlate, -r * 1.12 + 2.5, -r * 1.08 + 3.5, r * 2.24, r * 2.24);
     ctx.restore();
 
-    // Static top-left environmental specular crescent + lower bevel shadow over the rotating rim
-    ctx.strokeStyle = 'rgba(255, 194, 178, 0.42)';
-    ctx.lineWidth = Math.max(1.4, r * 0.075);
+    // Rotate the photorealistic scene-color-graded 3D cast-iron red handwheel smoothly around its exact hub nut!
+    ctx.save();
+    ctx.rotate(rot);
+    if (spr) {
+      ctx.drawImage(spr, -r, -r, r * 2, r * 2);
+    } else {
+      // Lightweight vector fallback while image decodes
+      ctx.strokeStyle = '#6e1c18';
+      ctx.lineWidth = Math.max(3.6, r * 0.20);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.86, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Non-rotating environmental lighting vignette (overhead top-left specular & lower cast shadow stay anchored to room lights as wheel spins!)
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = isNight ? 'rgba(182, 224, 218, 0.20)' : 'rgba(220, 242, 236, 0.24)';
+    ctx.lineWidth = Math.max(1.2, r * 0.06);
     ctx.beginPath();
-    ctx.arc(0, 0, r * 0.89, -Math.PI * 0.82, -Math.PI * 0.16);
+    ctx.arc(0, 0, r * 0.87, -Math.PI * 0.80, -Math.PI * 0.22);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(20, 4, 4, 0.55)';
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.89, Math.PI * 0.14, Math.PI * 0.84);
-    ctx.stroke();
+    ctx.restore();
 
     ctx.restore();
   }
@@ -3291,7 +3378,7 @@
     // 3. Emit pressurized gas puffs & nozzle jet streaks while valve is unscrewing/open
     if (fg.leaking && fg.valveOpenAmt > 0.14) {
       const rateMul = fg.valveOpenAmt;
-      const puffRate = (perfState.lite || isTouchMobile) ? 9.5 : 15.5;
+      const puffRate = (perfState.lite || isTouchMobile) ? 12.5 : 19.5;
       fg.spawnAcc += dt * puffRate * rateMul;
       while (fg.spawnAcc >= 1) {
         fg.spawnAcc -= 1;
@@ -3316,37 +3403,22 @@
       st.y += st.vy * dt;
     }
 
-    // 5. Step volumetric billowing gas puffs & gentle room dispersal after valve shutoff!
-    const jetDrag = Math.pow(0.985, dt * 60);
-    const dispDrag = Math.pow(0.972, dt * 60);
-    const ceilY = Math.max(66, g.nozzleY - 82);
+    // 5. Step real buoyant gas physics (lighter than air -> rises & disperses, bounces off opposite bioreactor flask & walls!)
+    const flaskG = getFactoryFlaskGeom();
     let totalVisMass = 0;
     for (let i = fg.puffs.length - 1; i >= 0; i--) {
       const p = fg.puffs[i];
       if (p.dispersing) {
         p.disperseAge += dt;
-        if (p.disperseAge >= p.disperseDur) { fg.puffs.splice(i, 1); continue; }
-        p.vx *= dispDrag;
-        p.vy *= dispDrag;
-        p.x += (p.vx + p.driftX + Math.sin(nowSec * 1.1 + p.swirlPhase) * 14) * dt;
-        p.y += (p.vy + p.driftY + Math.cos(nowSec * 0.9 + p.swirlPhase) * 8) * dt;
-        p.rot += p.vrot * 0.45 * dt;
-        p.age += dt * 0.42;
+        if (p.disperseAge >= p.disperseDur || p.y < -120) { fg.puffs.splice(i, 1); continue; }
+        p.age += dt * 0.45;
+        stepFactoryGasPuffPhysics(p, dt, nowSec, g, flaskG, true);
         const dp = p.disperseAge / p.disperseDur;
         totalVisMass += (1 - dp);
       } else {
         p.age += dt;
-        if (p.age >= p.maxAge) { fg.puffs.splice(i, 1); continue; }
-        p.vx = p.vx * jetDrag + (p.isEddy ? 4 : 18) * dt;
-        p.vy = p.vy * jetDrag - (p.isEddy ? 1.5 : 4.5) * dt;
-        p.x += (p.vx + Math.sin(nowSec * 1.9 + p.swirlPhase) * 12) * dt;
-        p.y += (p.vy + Math.cos(nowSec * 1.6 + p.swirlPhase) * 10) * dt;
-        if (p.y < ceilY) {
-          p.y += (ceilY - p.y) * Math.min(1, dt * 5.6);
-          p.vy = Math.max(p.vy, 5);
-          p.vx += 16 * dt;
-        }
-        p.rot += p.vrot * dt;
+        if (p.age >= p.maxAge || p.y < -120) { fg.puffs.splice(i, 1); continue; }
+        stepFactoryGasPuffPhysics(p, dt, nowSec, g, flaskG, false);
         totalVisMass += 1;
       }
     }
@@ -3358,19 +3430,19 @@
 
     setCanvasDataset('factoryGas', fg.leaking ? 'leaking' : (fg.puffs.length > 0 ? 'dispersing' : 'idle'));
 
-    // 6. Render rotating 3D red valve handwheel on left pipe
+    // 6. Always render the scene color-graded 3D interactive red valve mounted directly onto the bare pipe stem!
     drawFactoryRedValve(fg, g, nowSec, isNight);
 
-    // 7. Render pressurized fibrous steam throat cone & high-velocity nozzle streaks
+    // 7. Render pressurized fibrous steam throat cone erupting directly from INSIDE the flanged iron pipe nozzle mouth!
     if ((fg.leaking && fg.valveOpenAmt > 0.14) || fg.jetStreaks.length > 0) {
       ctx.save();
       if (fg.leaking && fg.valveOpenAmt > 0.14) {
-        const coneLen = (165 + Math.sin(nowSec * 28) * 14) * fg.valveOpenAmt;
-        const coneH = 74 * fg.valveOpenAmt;
+        const coneLen = (152 + Math.sin(nowSec * 28) * 14) * fg.valveOpenAmt;
+        const coneH = 62 * fg.valveOpenAmt;
         ctx.save();
-        ctx.translate(g.nozzleX, g.nozzleY);
-        ctx.rotate(-0.18);
-        ctx.globalAlpha = (isNight ? 0.68 : 0.78) * fg.valveOpenAmt;
+        ctx.translate(g.nozzleX - 2, g.nozzleY);
+        ctx.rotate(-0.04);
+        ctx.globalAlpha = (isNight ? 0.72 : 0.80) * fg.valveOpenAmt;
         drawSprSafe(ctx, fxSprites.gasJetCore, -2, -coneH * 0.5, coneLen, coneH);
         ctx.restore();
       }
@@ -3406,10 +3478,10 @@
           alpha = p.alphaMax * easeOut * nightDim * 0.92;
           rad = p.r0 + p.grow * (0.35 + ageFrac * 0.65 + dp * 0.72);
         } else {
-          const fadeIn = Math.min(1, ageFrac / 0.14);
+          const fadeIn = Math.min(1, ageFrac / 0.045);
           const fadeOut = ageFrac > 0.58 ? Math.pow(1 - (ageFrac - 0.58) / 0.42, 1.4) : 1;
           alpha = p.alphaMax * fadeIn * fadeOut * nightDim;
-          rad = p.r0 + p.grow * Math.pow(ageFrac, 0.76);
+          rad = p.r0 + p.grow * Math.pow(ageFrac, 0.72);
         }
         if (alpha <= 0.012) continue;
 
@@ -3419,11 +3491,12 @@
         ctx.globalAlpha = alpha;
         drawSprSafe(ctx, fxSprites.gasCloud, -rad, -rad, rad * 2, rad * 2);
 
-        // Right-side gas puffs catch the emerald glow of the glowing bioreactor vat!
-        const greenMix = Math.max(0, Math.min(1, (p.x - stageW * 0.48) / (stageW * 0.42)));
+        // Right-side gas puffs & puffs rebounding off the glowing green bioreactor catch vivid emerald light!
+        const posGreen = Math.max(0, Math.min(1, (p.x - stageW * 0.48) / (stageW * 0.42)));
+        const greenMix = Math.max(posGreen, p.greenFlash || 0);
         if (greenMix > 0.05) {
           ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = alpha * greenMix * (isNight ? 0.54 : 0.38);
+          ctx.globalAlpha = alpha * greenMix * (isNight ? 0.44 : 0.34);
           drawSprSafe(ctx, fxSprites.gasCloudGreen, -rad * 1.04, -rad * 1.04, rad * 2.08, rad * 2.08);
         }
         ctx.restore();
@@ -4134,19 +4207,19 @@
   function getFactoryValveGeom() {
     if (bgMapCache.w !== stageW || bgMapCache.h !== stageH) updateBgMapCache();
     if (cachedPropGeoms.factoryValve) return cachedPropGeoms.factoryValve;
-    // Exact pixel-measured coordinates from bg_factory.jpg (720x1280):
-    // Red 6-spoke handwheel hub at (0.084, 0.600) r=0.043; upper pipe nozzle flange right above pressure gauge at (0.132, 0.402)!
-    const pV = bgNormToStage(0.084, 0.600);
-    const pNoz = bgNormToStage(0.132, 0.402);
-    const r = Math.max(17, 0.043 * bgMapCache.drawW);
+    // Exact pixel-measured coordinates from updated clean bg_factory.jpg (720x1280):
+    // Bare T-junction valve spindle center at (0.122, 0.596) r=0.048; new flanged iron exhaust nozzle mouth at (0.246, 0.374)!
+    const pV = bgNormToStage(0.122, 0.596);
+    const pNoz = bgNormToStage(0.246, 0.374);
+    const r = Math.max(19, 0.048 * bgMapCache.drawW);
     cachedPropGeoms.factoryValve = {
       vx: pV.x,
       vy: pV.y,
       r,
-      nozzleX: Math.max(5, pNoz.x),
+      nozzleX: Math.max(10, pNoz.x),
       nozzleY: pNoz.y,
-      hitL: 0,
-      hitR: Math.max(pV.x + r + 26, 72),
+      hitL: Math.max(0, pV.x - r - 20),
+      hitR: Math.max(pV.x + r + 26, 76),
       hitT: pV.y - r - 24,
       hitB: pV.y + r + 26
     };
@@ -4924,6 +4997,8 @@
       disperseMode: sceneEvent.factoryGas.disperseMode,
       density: Number(sceneEvent.factoryGas.density.toFixed(3)),
       puffCount: sceneEvent.factoryGas.puffs.length,
+      flaskCollisions: sceneEvent.factoryGas.puffs.filter(p => p.collidedFlask).length,
+      wallCollisions: sceneEvent.factoryGas.puffs.filter(p => p.collidedWall).length,
       shutoffs: state.factoryValveShutoffs || 0,
       nextIntervalSec: getFactoryGasIntervalSec(),
       cooldownSec: Math.round(sceneEvent.factoryGas.cooldownSec),

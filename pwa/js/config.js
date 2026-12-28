@@ -1,6 +1,6 @@
 /* ХРУСТИМ! Module 1: Game Data, State Persistence, Economy Helpers & Toasts */
 'use strict';
-const APP_VERSION = '0.7.1 beta';
+const APP_VERSION = '0.7.2 beta';
 
   /* ================================================================
      1. GAME DATA & CONFIGURATION
