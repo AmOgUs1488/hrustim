@@ -641,7 +641,12 @@
       state.equippedRaccoonSkin = skin.id;
       Sound.playUnlock();
       Haptics.trigger('crit');
-      showToast(`${skin.icon} Облик «${skin.name}» куплен! +${Math.round(skin.damageBonus * 100)}% к урону енота (${formatNumber(getRaccoonHitReward())} $/удар)!`, 'green');
+      const bonusDesc = skin.diamondPerHit > 0
+        ? `+${skin.diamondPerHit} 💎 за каждый удар енота!`
+        : (skin.damageBonus > 0
+          ? `+${Math.round(skin.damageBonus * 100)}% к урону енота (${formatNumber(getRaccoonHitReward())} $/удар)!`
+          : `${formatNumber(getRaccoonHitReward())} $/удар!`);
+      showToast(`${skin.icon} Облик «${skin.name}» куплен! ${bonusDesc}`, 'green');
     } else {
       state.equippedRaccoonSkin = skin.id;
       Sound.playCoin();
@@ -660,7 +665,7 @@
     if (storeCategory === 'raccoon') {
       const banner = document.createElement('div');
       banner.className = 'pack-banner';
-      banner.innerHTML = `<span style="font-size:20px">🦝</span><span><b>Облики для енота:</b> базовый удар лапкой приносит <b>${formatNumber(BASE_RACCOON_HIT_COINS)} $</b>. Надень костюм, чтобы усилить урон енота!</span>`;
+      banner.innerHTML = `<span style="font-size:20px">🦝</span><span><b>Облики для енота:</b> базовый удар лапкой приносит <b>${formatNumber(BASE_RACCOON_HIT_COINS)} $</b>. Надень костюм для бонуса к урону или алмазам!</span>`;
       storeBody.appendChild(banner);
 
       const terraceBg = (effectiveColorMode === 'dark' ? window.GAME_ASSETS.bgSummerNight : window.GAME_ASSETS.bgSummer) || window.GAME_ASSETS.bgSummer;
@@ -688,7 +693,7 @@
         }
 
         const sitSrc = window.GAME_ASSETS[skin.sitKey] || '';
-        const bellySrc = skin.id === 'dachnik' ? (window.GAME_ASSETS[skin.bellyKey] || '') : '';
+        const bellySrc = skin.id !== 'default' ? (window.GAME_ASSETS[skin.bellyKey] || '') : '';
         const spritesHtml = bellySrc
           ? `<img class="raccoon-skin-sprite" src="${sitSrc}" alt="${skin.name}"><img class="raccoon-skin-sprite belly" src="${bellySrc}" alt="${skin.name} на спине">`
           : `<img class="raccoon-skin-sprite" src="${sitSrc}" alt="${skin.name}">`;
@@ -702,7 +707,7 @@
           <div class="loc-body">
             <div class="loc-desc">
               ${skin.desc}
-              <div class="loc-tags">${skin.tags.map(t => `<span class="tag${t.includes('+25%') ? ' gold' : ''}">${t}</span>`).join('')}</div>
+              <div class="loc-tags">${skin.tags.map(t => `<span class="tag${t.includes('💎') ? ' cyan' : (t.includes('+25%') ? ' gold' : '')}">${t}</span>`).join('')}</div>
             </div>
             <div class="buy-col">${btnHtml}</div>
           </div>
@@ -1752,9 +1757,10 @@
       </div>
 
       <div class="section-label">События сцен (раз в 5 мин / 2 мин)</div>
-      <div class="admin-grid-2">
+      <div class="admin-grid">
         <button class="admin-action gold" id="adm-event-fireworks" type="button">🎆 Салют (Зима)</button>
-        <button class="admin-action green" id="adm-event-summer" type="button">🦝 Енот и листва (Лето)</button>
+        <button class="admin-action green" id="adm-event-summer" type="button">🦝 Енот (Лето)</button>
+        <button class="admin-action green" id="adm-event-factory" type="button">💨 Газ (Завод)</button>
       </div>
 
       <div class="section-label">Глобальный множитель клика (сейчас: x${state.adminMult})</div>
@@ -1889,6 +1895,15 @@
       triggerTimedSceneEvent('summer', EVENT_DURATION_SEC, true);
       switchTab('game');
       showToast('🦝 Енот и летняя листва запущены на 2 минуты!', 'green');
+    });
+    document.getElementById('adm-event-factory').addEventListener('click', () => {
+      if (!state.unlockedLocations.includes('factory')) state.unlockedLocations.push('factory');
+      state.currentLocation = 'factory';
+      applyThemeAndHdr(true);
+      resizeSkyCanvas();
+      triggerTimedSceneEvent('factory', EVENT_DURATION_SEC, true);
+      switchTab('game');
+      showToast('💨 Утечка газа на заводе запущена! Тапни по вентилю слева, чтобы перекрыть.', 'green');
     });
     document.getElementById('adm-tox100').addEventListener('click', () => {
       state.debuffType = null;

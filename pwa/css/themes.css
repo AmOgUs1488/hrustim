@@ -401,46 +401,58 @@
 
   .game-shell[data-theme="summer"] .balance-card,
   .game-shell[data-theme="summer"] .store-hud-btn,
-  .game-shell[data-theme="summer"] .sound-btn {
-    background: linear-gradient(150deg, rgba(242, 222, 186, 0.30) 0%, rgba(112, 82, 48, 0.54) 100%);
-    border: 1px solid rgba(255, 246, 222, 0.62);
-    box-shadow: inset 0 1.5px 1.5px rgba(255, 252, 236, 0.64), 0 8px 22px rgba(42, 24, 6, 0.28);
+  .game-shell[data-theme="summer"] .sound-btn,
+  .game-shell[data-theme="summer"] .ach-hud-btn {
+    background: linear-gradient(150deg, rgba(128, 92, 46, 0.56) 0%, rgba(44, 28, 12, 0.74) 100%);
+    border: 1px solid rgba(255, 246, 222, 0.68);
+    box-shadow: inset 0 1.5px 1.5px rgba(255, 252, 236, 0.58), 0 8px 22px rgba(32, 18, 4, 0.36);
   }
 
   .game-shell[data-theme="summer"] .balance-val,
   .game-shell[data-theme="summer"] .status-timer,
   .game-shell[data-theme="summer"] .chip-card-name {
-    text-shadow: 0 2px 8px rgba(42, 22, 4, 0.68);
+    text-shadow: 0 2px 8px rgba(26, 12, 2, 0.84);
+  }
+
+  .game-shell[data-theme="summer"] .status-title,
+  .game-shell[data-theme="summer"] .status-sauce.idle .status-title,
+  .game-shell[data-theme="summer"] .store-hud-sub,
+  .game-shell[data-theme="summer"] .chip-card-lvl,
+  .game-shell[data-theme="summer"] .integrity-top {
+    color: #fff6e2;
+    text-shadow: 0 1px 4px rgba(24, 12, 2, 0.94), 0 0 8px rgba(28, 14, 2, 0.62);
   }
 
   .game-shell[data-theme="summer"] .balance-sub,
   .game-shell[data-theme="summer"] .store-hud-top {
-    background: rgba(68, 46, 22, 0.40);
-    border-color: rgba(255, 244, 214, 0.42);
+    background: rgba(48, 30, 12, 0.58);
+    border-color: rgba(255, 244, 214, 0.46);
   }
 
-  .game-shell[data-theme="summer"] .status-card {
-    background: linear-gradient(150deg, rgba(242, 222, 184, 0.30) 0%, rgba(112, 84, 50, 0.52) 100%);
-    border-color: rgba(255, 244, 214, 0.58);
-    box-shadow: inset 0 1.5px 1.5px rgba(255, 250, 232, 0.58), 0 8px 20px rgba(42, 24, 6, 0.26);
+  .game-shell[data-theme="summer"] .status-card,
+  .game-shell[data-theme="summer"] .status-sauce.idle,
+  .game-shell[data-theme="summer"] .status-toxic.idle {
+    background: linear-gradient(150deg, rgba(122, 86, 44, 0.58) 0%, rgba(42, 26, 12, 0.76) 100%);
+    border-color: rgba(255, 244, 214, 0.64);
+    box-shadow: inset 0 1.5px 1.5px rgba(255, 250, 232, 0.52), 0 8px 20px rgba(32, 18, 4, 0.34);
   }
 
   .game-shell[data-theme="summer"] .integrity-hud,
   .game-shell[data-theme="summer"] .levels-pill {
-    background: linear-gradient(150deg, rgba(232, 206, 162, 0.34) 0%, rgba(102, 72, 38, 0.60) 100%);
-    border-color: rgba(255, 244, 216, 0.62);
+    background: linear-gradient(150deg, rgba(124, 88, 46, 0.58) 0%, rgba(44, 28, 12, 0.78) 100%);
+    border-color: rgba(255, 244, 216, 0.64);
   }
 
   .game-shell[data-theme="summer"] .chip-card {
-    background: linear-gradient(155deg, rgba(232, 208, 168, 0.30) 0%, rgba(104, 74, 42, 0.58) 100%);
-    border-color: rgba(255, 242, 212, 0.52);
-    box-shadow: inset 0 1.5px 1px rgba(255, 250, 232, 0.54), 0 6px 16px rgba(42, 24, 6, 0.30);
+    background: linear-gradient(155deg, rgba(126, 90, 48, 0.54) 0%, rgba(48, 30, 14, 0.74) 100%);
+    border-color: rgba(255, 242, 212, 0.58);
+    box-shadow: inset 0 1.5px 1px rgba(255, 250, 232, 0.50), 0 6px 16px rgba(32, 18, 4, 0.36);
   }
 
   .game-shell[data-theme="summer"] .bottom-nav {
-    background: linear-gradient(160deg, rgba(234, 208, 166, 0.34) 0%, rgba(96, 66, 36, 0.66) 100%);
-    border-color: rgba(255, 244, 218, 0.62);
-    box-shadow: inset 0 1.5px 1.5px rgba(255, 250, 234, 0.62), 0 12px 28px rgba(36, 20, 4, 0.42);
+    background: linear-gradient(160deg, rgba(124, 88, 46, 0.58) 0%, rgba(42, 26, 12, 0.80) 100%);
+    border-color: rgba(255, 244, 218, 0.66);
+    box-shadow: inset 0 1.5px 1.5px rgba(255, 250, 234, 0.58), 0 12px 28px rgba(28, 14, 4, 0.46);
   }
 
   .game-shell[data-theme="summer"] .nav-btn { color: #f6e7cb; }
@@ -801,8 +813,8 @@
     --blur-lg: none;
   }
 
-  .game-shell.perf-lite .sheet-layer.has-open,
-  .game-shell.perf-lite .modal-backdrop.open,
+  /* Keep open sheet & modal background blur active even in perf-lite because renderFrame() pauses the live
+     <canvas> behind them — CoreAnimation blurs a static backdrop ONCE at zero per-frame FPS cost! */
   .game-shell.perf-lite .pwa-banner {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
@@ -817,14 +829,14 @@
     animation: none !important;
   }
 
-  /* ==================== WEBKIT / iOS / MOBILE GPU-FAST LIQUID GLASS PROFILE ====================
-     Eliminates all simultaneous live CABackdropLayer blur passes over animated <canvas> layers on
-     BOTH iPhone AND MacBook Safari (preventing 25 FPS iOS / 52 FPS macOS CoreAnimation stalls!)
-     while preserving full Liquid Glass specular aesthetics, Winter frost, and genuine backdrop-filter
-     blur on open sheets / modals / PWA banner (where background <canvas> pauses cleanly!). */
+  /* ==================== WEBKIT / iOS / MOBILE LIGHT-GAUSSIAN LIQUID GLASS PROFILE ====================
+     Uses a compact, GPU-friendly 7px Gaussian frosted blur on HUD glass cards for crisp text readability
+     over bright backgrounds (Summer foliage, Winter snow) while keeping nested .sheet-panel blur disabled
+     (parent .sheet-layer.has-open already blurs the paused background canvas in a single pass!). */
   .game-shell.webkit-gpu-fast .balance-card,
   .game-shell.webkit-gpu-fast .store-hud-btn,
   .game-shell.webkit-gpu-fast .sound-btn,
+  .game-shell.webkit-gpu-fast .ach-hud-btn,
   .game-shell.webkit-gpu-fast .status-card,
   .game-shell.webkit-gpu-fast .integrity-hud,
   .game-shell.webkit-gpu-fast .levels-pill,
@@ -834,8 +846,25 @@
   .game-shell.webkit-gpu-fast .variant-pill,
   .game-shell.webkit-gpu-fast .acid-timer-pill,
   .game-shell.webkit-gpu-fast .bottom-nav,
-  .game-shell.webkit-gpu-fast .perf-hud,
+  .game-shell.webkit-gpu-fast .perf-hud {
+    backdrop-filter: blur(7px) saturate(145%) !important;
+    -webkit-backdrop-filter: blur(7px) saturate(145%) !important;
+  }
+
   .game-shell.webkit-gpu-fast .sheet-panel {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .game-shell.perf-lite .balance-card,
+  .game-shell.perf-lite .store-hud-btn,
+  .game-shell.perf-lite .sound-btn,
+  .game-shell.perf-lite .ach-hud-btn,
+  .game-shell.perf-lite .status-card,
+  .game-shell.perf-lite .integrity-hud,
+  .game-shell.perf-lite .levels-pill,
+  .game-shell.perf-lite .chip-card,
+  .game-shell.perf-lite .bottom-nav {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }

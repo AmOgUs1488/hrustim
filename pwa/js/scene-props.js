@@ -1791,9 +1791,12 @@
   }
 
   // ==================== HARDWARE TIER, IMMUTABLE GPU SPRITE TEXTURES & VOLUMETRIC LAYER ====================
+  // Note: iOS Safari intentionally caps navigator.hardwareConcurrency to 4 on ALL iPhones (even iPhone 17 Pro Max!)
+  // as an anti-fingerprinting measure — exclude iOS from the <=4-core heuristic so modern iPhones never falsely
+  // enter perf-lite on boot (the real <33 FPS runtime watchdog still kicks in automatically on truly slow hardware!).
   const perfState = {
     lowEndHW: (typeof navigator !== 'undefined' && (
-        (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)
+        (!isIOSDevice && navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)
         || (navigator.deviceMemory && navigator.deviceMemory <= 4)
         || (navigator.connection && navigator.connection.saveData === true)
       ))
@@ -1900,7 +1903,152 @@
     dustGold:    makeRadialSprite(64, [[0, 'rgba(255, 214, 96, 0.48)'], [0.55, 'rgba(255, 184, 58, 0.18)'], [1, 'rgba(255, 160, 40, 0)']]),
     dustCream:   makeRadialSprite(64, [[0, 'rgba(255, 240, 186, 0.42)'], [0.55, 'rgba(246, 218, 136, 0.14)'], [1, 'rgba(246, 210, 120, 0)']]),
     toxBubble:   makeRadialSprite(48, [[0, 'rgba(230, 255, 234, 0.78)'], [0.52, 'rgba(84, 255, 102, 0.44)'], [0.92, 'rgba(154, 255, 166, 0.56)'], [1, 'rgba(24, 185, 48, 0)']]),
-    snowDot:     makeSnowflakeSprite()
+    snowDot:     makeSnowflakeSprite(),
+    // Procedural 4-octave curl-warped fBm 3D self-shadowed volumetric gas sprites (baked ONCE -> zero circles, locked 120 FPS!)
+    gasCloud:    (() => {
+      const S = 160;
+      const c = document.createElement('canvas');
+      c.width = c.height = S;
+      const g = c.getContext('2d');
+      const imgData = g.createImageData(S, S);
+      const d = imgData.data;
+      const hash = (ix, iy) => {
+        const n = Math.sin(ix * 127.1 + iy * 311.7) * 43758.5453123;
+        return n - Math.floor(n);
+      };
+      const vnoise = (x, y) => {
+        const ix = Math.floor(x), iy = Math.floor(y);
+        const fx = x - ix, fy = y - iy;
+        const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+        const a = hash(ix, iy), b = hash(ix + 1, iy), c0 = hash(ix, iy + 1), d0 = hash(ix + 1, iy + 1);
+        return a + (b - a) * ux + (c0 - a) * uy + (a - b - c0 + d0) * ux * uy;
+      };
+      const fbm = (x, y) => {
+        let v = 0, amp = 0.52, freq = 1.0;
+        for (let o = 0; o < 4; o++) {
+          v += amp * vnoise(x * freq, y * freq);
+          freq *= 2.08;
+          amp *= 0.50;
+        }
+        return v;
+      };
+      const densityAt = (nx, ny) => {
+        const r = Math.hypot(nx, ny);
+        if (r >= 0.98) return 0;
+        // Domain-warped curling smoke turbulence
+        const wx = fbm(nx * 3.1 + 4.2, ny * 3.1 + 1.7) - 0.5;
+        const wy = fbm(nx * 3.1 + 9.6, ny * 3.1 + 6.3) - 0.5;
+        const n = fbm((nx + wx * 0.55) * 3.8 + 12.1, (ny + wy * 0.55) * 3.8 + 3.4);
+        const env = Math.pow(Math.max(0, 1 - r * r), 1.35);
+        return Math.max(0, Math.min(1, env * (0.34 + n * 1.12) - 0.12));
+      };
+      for (let y = 0; y < S; y++) {
+        const ny = (y / S) * 2 - 1;
+        for (let x = 0; x < S; x++) {
+          const nx = (x / S) * 2 - 1;
+          const den = densityAt(nx, ny);
+          const idx = (y * S + x) * 4;
+          if (den <= 0.005) { d[idx + 3] = 0; continue; }
+          // Directional 3D cloud self-shadowing from top-right overhead Factory spotlight!
+          const denLight = densityAt(nx + 0.06, ny - 0.09);
+          const slope = Math.max(-0.5, Math.min(0.6, (den - denLight) * 2.4));
+          const lit = Math.max(0, Math.min(1, 0.56 - ny * 0.28 + nx * 0.10 + slope * 0.65));
+          // Deep slate-teal shadow trough -> crisp illuminated laboratory steam crown
+          d[idx + 0] = Math.round(78 + lit * 172);
+          d[idx + 1] = Math.round(98 + lit * 156);
+          d[idx + 2] = Math.round(98 + lit * 154);
+          d[idx + 3] = Math.round(Math.min(1, den * 1.18) * 242);
+        }
+      }
+      g.putImageData(imgData, 0, 0);
+      const img = new Image();
+      img.src = c.toDataURL('image/png');
+      return img;
+    })(),
+    gasCloudGreen: (() => {
+      const S = 144;
+      const c = document.createElement('canvas');
+      c.width = c.height = S;
+      const g = c.getContext('2d');
+      const imgData = g.createImageData(S, S);
+      const d = imgData.data;
+      const hash = (ix, iy) => {
+        const n = Math.sin(ix * 91.3 + iy * 247.9) * 43758.5453;
+        return n - Math.floor(n);
+      };
+      const vnoise = (x, y) => {
+        const ix = Math.floor(x), iy = Math.floor(y);
+        const fx = x - ix, fy = y - iy;
+        const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+        const a = hash(ix, iy), b = hash(ix + 1, iy), c0 = hash(ix, iy + 1), d0 = hash(ix + 1, iy + 1);
+        return a + (b - a) * ux + (c0 - a) * uy + (a - b - c0 + d0) * ux * uy;
+      };
+      const fbm = (x, y) => 0.55 * vnoise(x, y) + 0.30 * vnoise(x * 2.1, y * 2.1) + 0.15 * vnoise(x * 4.3, y * 4.3);
+      for (let y = 0; y < S; y++) {
+        const ny = (y / S) * 2 - 1;
+        for (let x = 0; x < S; x++) {
+          const nx = (x / S) * 2 - 1;
+          const r = Math.hypot(nx, ny);
+          const idx = (y * S + x) * 4;
+          if (r >= 0.98) { d[idx + 3] = 0; continue; }
+          const n = fbm(nx * 3.4 + 5.2, ny * 3.4 + 8.1);
+          const env = Math.pow(Math.max(0, 1 - r * r), 1.4);
+          const den = Math.max(0, env * (0.28 + n * 1.05) - 0.10);
+          const rightRim = Math.max(0.25, Math.min(1, 0.55 + nx * 0.48 - ny * 0.16));
+          d[idx + 0] = Math.round(92 + rightRim * 76);
+          d[idx + 1] = Math.round(210 + rightRim * 45);
+          d[idx + 2] = Math.round(132 + rightRim * 58);
+          d[idx + 3] = Math.round(Math.min(1, den * rightRim * 1.15) * 225);
+        }
+      }
+      g.putImageData(imgData, 0, 0);
+      const img = new Image();
+      img.src = c.toDataURL('image/png');
+      return img;
+    })(),
+    gasJetCore:  (() => {
+      const W = 160, H = 80;
+      const c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      const g = c.getContext('2d');
+      const imgData = g.createImageData(W, H);
+      const d = imgData.data;
+      const hash = (ix, iy) => {
+        const n = Math.sin(ix * 113.5 + iy * 271.1) * 43758.5453;
+        return n - Math.floor(n);
+      };
+      const vnoise = (x, y) => {
+        const ix = Math.floor(x), iy = Math.floor(y);
+        const fx = x - ix, fy = y - iy;
+        const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+        const a = hash(ix, iy), b = hash(ix + 1, iy), c0 = hash(ix, iy + 1), d0 = hash(ix + 1, iy + 1);
+        return a + (b - a) * ux + (c0 - a) * uy + (a - b - c0 + d0) * ux * uy;
+      };
+      for (let y = 0; y < H; y++) {
+        const ny = (y / H) * 2 - 1;
+        for (let x = 0; x < W; x++) {
+          const u = x / W;
+          // Expanding feathered pressurized jet width from narrow nozzle throat (0.14) to broad plume (0.94)
+          const halfW = 0.13 + Math.pow(u, 0.78) * 0.82;
+          const v = Math.abs(ny) / halfW;
+          const idx = (y * W + x) * 4;
+          if (v >= 1) { d[idx + 3] = 0; continue; }
+          const streak = 0.60 * vnoise(u * 6.5, ny * 11.0 + 3.2) + 0.40 * vnoise(u * 14.0, ny * 22.0 + 7.4);
+          const radialFade = Math.pow(1 - v * v, 1.65);
+          const axialFade = Math.min(1, u / 0.06) * Math.pow(1 - u, 1.15);
+          const den = radialFade * axialFade * (0.48 + streak * 0.72);
+          const hi = Math.max(0, Math.min(1, 0.72 - ny * 0.22 + streak * 0.24));
+          d[idx + 0] = Math.round(186 + hi * 68);
+          d[idx + 1] = Math.round(204 + hi * 50);
+          d[idx + 2] = Math.round(202 + hi * 50);
+          d[idx + 3] = Math.round(Math.min(1, den * 1.45) * 245);
+        }
+      }
+      g.putImageData(imgData, 0, 0);
+      const img = new Image();
+      img.src = c.toDataURL('image/png');
+      return img;
+    })()
   };
 
   // Pre-cached per-flavor RGB & landing cushion sprites (ZERO per-frame hexToRgb / createRadialGradient!)
@@ -2181,8 +2329,31 @@
       pawArcX: 0,
       pawArcY: 0,
       pawArcFlip: 1
+    },
+    // Factory Interactive Gas-Valve Event (every 5 min for 2 min; each manual shutoff increases repeat interval by +20%!)
+    factoryGas: {
+      active: false,
+      leaking: false,
+      remSec: 0,
+      elapsedSec: 0,
+      cooldownSec: 180,
+      lastIntervalSec: EVENT_INTERVAL_SEC,
+      valveOpenAmt: 0,
+      valveAngle: 0,
+      valveWobble: 0,
+      density: 0,
+      disperseMode: false,
+      puffs: [],
+      jetStreaks: [],
+      spawnAcc: 0,
+      streakAcc: 0
     }
   };
+
+  function getFactoryGasIntervalSec() {
+    const shutoffs = Math.max(0, Math.floor(state.factoryValveShutoffs || 0));
+    return Math.round(EVENT_INTERVAL_SEC * Math.pow(1.2, shutoffs));
+  }
 
   function resizeSkyCanvas() {
     if (!skyCanvas) return;
@@ -2312,6 +2483,35 @@
         rc.nx = -0.14;
         rc.yOff = 18;
       }
+    } else if (type === 'factory') {
+      const fg = sceneEvent.factoryGas;
+      fg.active = true;
+      fg.leaking = true;
+      fg.disperseMode = false;
+      fg.remSec = durationSec;
+      fg.elapsedSec = seedImmediately ? 18 : 0;
+      fg.lastIntervalSec = getFactoryGasIntervalSec();
+      fg.cooldownSec = fg.lastIntervalSec;
+      fg.spawnAcc = 0;
+      fg.streakAcc = 0;
+      updateBgMapCache();
+      const vg = getFactoryValveGeom();
+      if (seedImmediately) {
+        fg.valveOpenAmt = 1.0;
+        fg.valveAngle = -Math.PI * 4.8;
+        fg.density = 0.96;
+        fg.puffs.length = 0;
+        fg.jetStreaks.length = 0;
+        const seedPuffs = (perfState.lite || isTouchMobile) ? 28 : 48;
+        for (let i = 0; i < seedPuffs; i++) {
+          spawnFactoryGasPuff(vg, 0.02 + (i / seedPuffs) * 0.90);
+        }
+        for (let i = 0; i < 12; i++) {
+          spawnFactoryJetStreak(vg, 0.05 + (i / 12) * 0.86);
+        }
+      } else {
+        Sound.playValveTurn(true);
+      }
     }
   }
 
@@ -2350,13 +2550,19 @@
     rc.pawArcY = hitY;
     rc.pawArcFlip = side < 0 ? 1 : -1;
 
-    // Standard helper hit payout: 50,000 coins (+25% = 62,500 coins with "Костюм дачника"!)
+    // Standard helper hit payout: 50,000 coins (+25% = 62,500 coins with "Костюм дачника", or +2 💎 per hit with "Костюм пасечника"!)
     const activeSkin = getActiveRaccoonSkin();
     const dmgMult = getRaccoonDamageMultiplier();
     const raccoonGain = getRaccoonHitReward();
+    const diaGain = getRaccoonDiamondPerHit();
     state.coins += raccoonGain;
     state.totalCoinsEarned += raccoonGain;
     displayedCoins = state.coins;
+    if (diaGain > 0) {
+      state.diamonds += diaGain;
+      if (state.achStats) state.achStats.totalDiamondsEarned = (state.achStats.totalDiamondsEarned || 0) + diaGain;
+      if (typeof elDiamondsDisp !== 'undefined' && elDiamondsDisp) elDiamondsDisp.textContent = formatNumber(state.diamonds);
+    }
     if (typeof elCoinsDisp !== 'undefined' && elCoinsDisp) {
       const nextCoinsStr = formatNumber(Math.round(displayedCoins));
       if (lastCoinsDomStr !== nextCoinsStr) {
@@ -2403,16 +2609,25 @@
         floorY: stageH - 12 - Math.random() * 18
       });
     }
-    const strikeIcon = activeSkin.damageBonus > 0 ? activeSkin.icon : '🐾';
+    const hasBonus = activeSkin.damageBonus > 0 || diaGain > 0;
+    const strikeIcon = hasBonus ? activeSkin.icon : '🐾';
     floatTexts.push({
       x: hitX, y: hitY - 22, vy: -68,
       text: `${strikeIcon} +${formatNumber(raccoonGain)}`,
       isCrit: activeSkin.damageBonus > 0, isDiamond: false, life: 1.08
     });
-    if (typeof HdrFxLayer !== 'undefined' && HdrFxLayer.spawnTap) {
-      HdrFxLayer.spawnTap(hitX, hitY, activeSkin.damageBonus > 0, false);
+    if (diaGain > 0) {
+      floatTexts.push({
+        x: hitX + 10, y: hitY - 48, vy: -76,
+        text: `🐝 +${diaGain} 💎`,
+        isCrit: false, isDiamond: true, life: 1.24
+      });
     }
-    Sound.playCrunch(activeSkin.damageBonus > 0, false, 0.2, 0, state.currentChip);
+    if (typeof HdrFxLayer !== 'undefined' && HdrFxLayer.spawnTap) {
+      HdrFxLayer.spawnTap(hitX, hitY, hasBonus, false);
+    }
+    Sound.playCrunch(hasBonus, false, 0.2, 0, state.currentChip);
+    if (diaGain > 0) setTimeout(() => Sound.playCoin(), 60);
   }
 
   function stepAndDrawSkyEvents(dt, nowSec) {
@@ -2726,6 +2941,500 @@
         ctx.restore();
       }
     }
+
+    // 3. FACTORY INTERACTIVE GAS-VALVE EVENT (5-min / 2-min + +20% repeat scaling on manual shutoff!)
+    stepAndDrawFactoryGasBack(dt, nowSec);
+  }
+
+  function spawnFactoryGasPuff(g, initProgress = 0) {
+    const fg = sceneEvent.factoryGas;
+    const maxPuffs = (perfState.lite || isTouchMobile) ? 42 : 70;
+    if (fg.puffs.length >= maxPuffs) return;
+    // Slight upward-right pressurized plume rolling smoothly across the ENTIRE upper lab (x = 20 -> 390px) into the green reactor!
+    const isEddy = Math.random() < 0.15;
+    const ang = isEddy
+      ? (0.16 + (Math.random() - 0.5) * 0.36)
+      : (-0.17 + (Math.random() - 0.5) * 0.24);
+    const spd = isEddy ? (70 + Math.random() * 65) : (235 + Math.random() * 115);
+    const p = {
+      x: g.nozzleX + (isEddy ? (8 + Math.random() * 18) : (6 + Math.random() * 16)),
+      y: g.nozzleY + (isEddy ? (6 + Math.random() * 14) : ((Math.random() - 0.5) * 10)),
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd,
+      r0: isEddy ? (16 + Math.random() * 8) : (18 + Math.random() * 10),
+      grow: isEddy ? (28 + Math.random() * 22) : (64 + Math.random() * 48),
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 0.95,
+      swirlPhase: Math.random() * Math.PI * 2,
+      alphaMax: isEddy ? (0.44 + Math.random() * 0.20) : (0.58 + Math.random() * 0.26),
+      age: 0,
+      maxAge: isEddy ? (1.9 + Math.random() * 1.1) : (3.1 + Math.random() * 1.4),
+      dispersing: false,
+      disperseAge: 0,
+      disperseDur: 3.8,
+      driftX: 0,
+      driftY: 0,
+      isEddy
+    };
+    if (initProgress > 0) {
+      const simT = p.maxAge * initProgress;
+      const steps = Math.max(6, Math.round(simT / 0.08));
+      const sdt = simT / steps;
+      const drag = Math.pow(0.985, sdt * 60);
+      const ceilY = Math.max(66, g.nozzleY - 82);
+      for (let s = 0; s < steps; s++) {
+        p.age += sdt;
+        p.vx = p.vx * drag + (p.isEddy ? 4 : 18) * sdt;
+        p.vy = p.vy * drag - (p.isEddy ? 1.5 : 4.5) * sdt;
+        p.x += (p.vx + Math.sin(p.age * 2.1 + p.swirlPhase) * 12) * sdt;
+        p.y += (p.vy + Math.cos(p.age * 1.7 + p.swirlPhase) * 10) * sdt;
+        // Soft ceiling roll so billowing cloud spreads across upper-mid lab instead of clipping at y=0!
+        if (p.y < ceilY) {
+          p.y += (ceilY - p.y) * Math.min(1, sdt * 5.6);
+          p.vy = Math.max(p.vy, 5);
+          p.vx += 16 * sdt;
+        }
+        p.rot += p.vrot * sdt;
+      }
+    }
+    fg.puffs.push(p);
+  }
+
+  function spawnFactoryJetStreak(g, initProgress = 0) {
+    const fg = sceneEvent.factoryGas;
+    if (fg.jetStreaks.length >= 14) return;
+    const ang = -0.18 + (Math.random() - 0.5) * 0.14;
+    const spd = 230 + Math.random() * 95;
+    const st = {
+      x: g.nozzleX + 2,
+      y: g.nozzleY + (Math.random() - 0.5) * 4,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd,
+      len: 18 + Math.random() * 20,
+      w: 2.2 + Math.random() * 2.4,
+      ang,
+      age: 0,
+      maxAge: 0.20 + Math.random() * 0.12
+    };
+    if (initProgress > 0) {
+      const simT = st.maxAge * initProgress;
+      st.age = simT;
+      st.x += st.vx * simT * 0.72;
+      st.y += st.vy * simT * 0.72;
+    }
+    fg.jetStreaks.push(st);
+  }
+
+  function closeFactoryGasValve() {
+    const fg = sceneEvent.factoryGas;
+    if (!fg.leaking) return false;
+    fg.active = false;
+    fg.leaking = false;
+    fg.disperseMode = true;
+    fg.remSec = 0;
+    if (sceneEvent.forcedType === 'factory') {
+      sceneEvent.forcedType = null;
+      sceneEvent.forcedRemSec = 0;
+    }
+    if (sceneEvent.activeType === 'factory') sceneEvent.activeType = null;
+
+    // Increment persistent shutoff count -> +20% repeat interval every time the player closes the valve!
+    state.factoryValveShutoffs = Math.max(0, Math.floor(state.factoryValveShutoffs || 0)) + 1;
+    const nextInt = getFactoryGasIntervalSec();
+    fg.lastIntervalSec = nextInt;
+    fg.cooldownSec = nextInt;
+
+    // Smoothly transition all active gas puffs into soft room-filling dissipation (no abrupt cut!)
+    for (let i = 0; i < fg.puffs.length; i++) {
+      const p = fg.puffs[i];
+      p.dispersing = true;
+      p.disperseAge = 0;
+      p.disperseDur = 3.2 + Math.random() * 1.4;
+      p.vx *= 0.32;
+      p.vy *= 0.38;
+      p.driftX = (Math.random() - 0.38) * 34;
+      p.driftY = -(12 + Math.random() * 20);
+      p.grow *= 1.32;
+    }
+
+    Sound.playValveTurn(false);
+    Haptics.trigger('crit');
+    if (state.achStats) state.achStats.propInteractions = (state.achStats.propInteractions || 0) + 1;
+    saveState(false);
+    showToast(`🔧 Вентиль закручен! След. утечка через ${formatTime(nextInt * 1000)} (+20%)`, 'green');
+    return true;
+  }
+
+  function drawFactoryRedValve(fg, g, nowSec, isNight) {
+    const isMoving = fg.valveOpenAmt > 0.004 || Math.abs(fg.valveWobble) > 0.004;
+    if (!isMoving && !fg.leaking) return;
+    const vx = g.vx;
+    const vy = g.vy;
+    const r = g.r;
+    const rot = fg.valveAngle + fg.valveWobble;
+
+    ctx.save();
+    ctx.translate(vx, vy);
+
+    // Subtle pulsing interactive ring while leaking so the player immediately spots the tappable valve!
+    if (fg.leaking) {
+      const pulse = 0.5 + 0.5 * Math.sin(nowSec * 5.2);
+      ctx.save();
+      ctx.globalAlpha = 0.32 + pulse * 0.38;
+      ctx.strokeStyle = isNight ? '#76ffb0' : '#ffcf5c';
+      ctx.lineWidth = 2.0 + pulse * 1.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 4.5 + pulse * 4.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Dark recessed pipe stem shadow behind the wheel so rotating spokes completely replace static background spokes
+    ctx.fillStyle = 'rgba(10, 14, 15, 0.88)';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.94, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rotate the 3D cast-iron crimson handwheel!
+    ctx.save();
+    ctx.rotate(rot);
+
+    // 6 tapered cast-iron spokes
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      ctx.save();
+      ctx.rotate(a);
+      const spG = ctx.createLinearGradient(0, -r * 0.12, 0, r * 0.12);
+      spG.addColorStop(0, '#c63d34');
+      spG.addColorStop(0.5, '#7e1c18');
+      spG.addColorStop(1, '#3b0b09');
+      ctx.fillStyle = spG;
+      ctx.beginPath();
+      ctx.moveTo(r * 0.20, -r * 0.11);
+      ctx.lineTo(r * 0.84, -r * 0.075);
+      ctx.lineTo(r * 0.84, r * 0.075);
+      ctx.lineTo(r * 0.20, r * 0.11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Outer cast-iron red rim ring
+    ctx.strokeStyle = '#8b211c';
+    ctx.lineWidth = Math.max(3.6, r * 0.20);
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.86, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 6 molded outer grip ridges rotating with the wheel (makes spin unmistakably visible!)
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+      const gx = Math.cos(a) * r * 0.96;
+      const gy = Math.sin(a) * r * 0.96;
+      ctx.fillStyle = '#a42b24';
+      ctx.beginPath();
+      ctx.arc(gx, gy, Math.max(2.2, r * 0.13), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Central brass/steel hex hub nut
+    ctx.fillStyle = '#4e1411';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.27, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#9aa8a4';
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const px = Math.cos(a) * r * 0.15;
+      const py = Math.sin(a) * r * 0.15;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Static top-left environmental specular crescent + lower bevel shadow over the rotating rim
+    ctx.strokeStyle = 'rgba(255, 194, 178, 0.42)';
+    ctx.lineWidth = Math.max(1.4, r * 0.075);
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.89, -Math.PI * 0.82, -Math.PI * 0.16);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(20, 4, 4, 0.55)';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.89, Math.PI * 0.14, Math.PI * 0.84);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawFactoryGasLightRays(density, nowSec, isNight, isFrontPass) {
+    if (density <= 0.02 || !stageW || !stageH) return;
+    const sw = stageW;
+    const sh = stageH;
+    const sway = Math.sin(nowSec * 0.72) * 12;
+    const shimmerA = 0.88 + 0.12 * Math.sin(nowSec * 1.9);
+    const baseMul = isFrontPass ? (isNight ? 0.22 : 0.17) : (isNight ? 0.62 : 0.48);
+    const layers = perfState.lite ? [[1.20, 0.36], [0.74, 0.44]] : [[1.48, 0.18], [1.10, 0.28], [0.72, 0.36], [0.44, 0.30]];
+
+    const drawShaft = (xTop, topW, xBot, botW, yStart, yEnd, c0, c1, strength) => {
+      for (let i = 0; i < layers.length; i++) {
+        const wMul = layers[i][0];
+        const aMul = layers[i][1] * density * baseMul * strength * shimmerA;
+        if (aMul <= 0.004) continue;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = Math.min(0.88, aMul);
+        const gr = ctx.createLinearGradient(xTop, yStart, xBot, yEnd);
+        gr.addColorStop(0.00, 'rgba(0,0,0,0)');
+        gr.addColorStop(0.14, c0);
+        gr.addColorStop(0.54, c1);
+        gr.addColorStop(0.92, 'rgba(0,0,0,0)');
+        gr.addColorStop(1.00, 'rgba(0,0,0,0)');
+        ctx.fillStyle = gr;
+        ctx.beginPath();
+        ctx.moveTo(xTop - topW * 0.5 * wMul, yStart);
+        ctx.lineTo(xTop + topW * 0.5 * wMul, yStart);
+        ctx.lineTo(xBot + botW * 0.5 * wMul, yEnd);
+        ctx.lineTo(xBot - botW * 0.5 * wMul, yEnd);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    };
+
+    // Factory-styled overhead industrial ceiling spotlight Tyndall rays slicing visibly THROUGH the turbulent gas!
+    drawShaft(sw * 0.42 + sway * 0.25, sw * 0.14, sw * 0.18 + sway * 0.55, sw * 0.34, 8, sh * 0.62,
+      'rgba(226, 252, 246, 0.78)', 'rgba(156, 224, 212, 0.28)', 1.0);
+    drawShaft(sw * 0.54 - sway * 0.15, sw * 0.11, sw * 0.44 - sway * 0.35, sw * 0.28, 8, sh * 0.58,
+      'rgba(236, 255, 250, 0.74)', 'rgba(148, 226, 214, 0.24)', 0.94);
+    drawShaft(sw * 0.66 + sway * 0.15, sw * 0.08, sw * 0.60 + sway * 0.25, sw * 0.20, 10, sh * 0.52,
+      'rgba(210, 252, 236, 0.62)', 'rgba(116, 232, 182, 0.20)', 0.78);
+    // Emerald laboratory bioreactor diagonal Tyndall rays piercing leftward through the swirling steam!
+    drawShaft(sw * 0.98, sw * 0.18, sw * 0.36 + sway * 0.35, sw * 0.40, sh * 0.06, sh * 0.54,
+      'rgba(88, 255, 146, 0.84)', 'rgba(42, 224, 106, 0.26)', 1.02);
+    if (!isFrontPass && !perfState.lite) {
+      drawShaft(sw * 0.96, sw * 0.11, sw * 0.50 - sway * 0.25, sw * 0.26, sh * 0.18, sh * 0.52,
+        'rgba(132, 255, 174, 0.70)', 'rgba(52, 218, 112, 0.20)', 0.82);
+    }
+  }
+
+  function stepAndDrawFactoryGasBack(dt, nowSec) {
+    const loc = state.currentLocation || 'classic';
+    const fg = sceneEvent.factoryGas;
+    if (loc !== 'factory') {
+      if (fg.puffs.length || fg.jetStreaks.length || fg.active) {
+        fg.active = false;
+        fg.leaking = false;
+        fg.disperseMode = false;
+        fg.density = 0;
+        fg.puffs.length = 0;
+        fg.jetStreaks.length = 0;
+      }
+      setCanvasDataset('factoryGas', null);
+      return;
+    }
+
+    const isNight = effectiveColorMode === 'dark';
+    const g = getFactoryValveGeom();
+
+    // 1. Automatic 5-min / 2-min schedule on Factory (multiplied by +20% per player shutoff!)
+    if (fg.active) {
+      fg.elapsedSec += dt;
+      fg.remSec -= dt;
+      if (fg.remSec <= 0) {
+        fg.active = false;
+        fg.leaking = false;
+        fg.disperseMode = true;
+        fg.remSec = 0;
+        if (sceneEvent.forcedType === 'factory') {
+          sceneEvent.forcedType = null;
+          sceneEvent.forcedRemSec = 0;
+        }
+        fg.lastIntervalSec = getFactoryGasIntervalSec();
+        fg.cooldownSec = fg.lastIntervalSec;
+        for (let i = 0; i < fg.puffs.length; i++) {
+          const p = fg.puffs[i];
+          p.dispersing = true;
+          p.disperseAge = 0;
+          p.disperseDur = 3.2 + Math.random() * 1.4;
+          p.vx *= 0.35;
+          p.vy *= 0.40;
+          p.driftX = (Math.random() - 0.40) * 32;
+          p.driftY = -(12 + Math.random() * 18);
+          p.grow *= 1.28;
+        }
+      }
+    } else {
+      fg.cooldownSec -= dt;
+      if (fg.cooldownSec <= 0) {
+        triggerTimedSceneEvent('factory', EVENT_DURATION_SEC, false);
+        showToast('💨 Утечка газа на заводе! Тапни по вентилю слева, чтобы перекрыть.', 'red');
+      }
+    }
+
+    // 2. Smooth 3D handwheel unscrewing / closing animation
+    const targetOpen = fg.leaking ? 1.0 : 0.0;
+    const prevOpen = fg.valveOpenAmt;
+    const openSpd = fg.leaking ? 0.92 : 1.35;
+    if (fg.valveOpenAmt < targetOpen) fg.valveOpenAmt = Math.min(targetOpen, fg.valveOpenAmt + dt * openSpd);
+    else if (fg.valveOpenAmt > targetOpen) fg.valveOpenAmt = Math.max(targetOpen, fg.valveOpenAmt - dt * openSpd);
+    const dOpen = fg.valveOpenAmt - prevOpen;
+    if (Math.abs(dOpen) > 1e-5) {
+      fg.valveAngle -= dOpen * Math.PI * 4.8; // 2.4 full turns counter-clockwise when opening, clockwise when closing!
+    }
+    if (Math.abs(fg.valveWobble) > 0.002) {
+      fg.valveWobble *= Math.pow(0.82, dt * 60);
+      if (Math.abs(fg.valveWobble) < 0.003) fg.valveWobble = 0;
+    }
+
+    // 3. Emit pressurized gas puffs & nozzle jet streaks while valve is unscrewing/open
+    if (fg.leaking && fg.valveOpenAmt > 0.14) {
+      const rateMul = fg.valveOpenAmt;
+      const puffRate = (perfState.lite || isTouchMobile) ? 9.5 : 15.5;
+      fg.spawnAcc += dt * puffRate * rateMul;
+      while (fg.spawnAcc >= 1) {
+        fg.spawnAcc -= 1;
+        spawnFactoryGasPuff(g, 0);
+      }
+      fg.streakAcc += dt * 22 * rateMul;
+      while (fg.streakAcc >= 1) {
+        fg.streakAcc -= 1;
+        spawnFactoryJetStreak(g, 0);
+      }
+    }
+
+    // 4. Step high-speed nozzle jet streaks
+    for (let i = fg.jetStreaks.length - 1; i >= 0; i--) {
+      const st = fg.jetStreaks[i];
+      st.age += dt * (fg.leaking ? 1.0 : 2.6);
+      if (st.age >= st.maxAge) { fg.jetStreaks.splice(i, 1); continue; }
+      const drag = Math.pow(0.93, dt * 60);
+      st.vx *= drag;
+      st.vy *= drag;
+      st.x += st.vx * dt;
+      st.y += st.vy * dt;
+    }
+
+    // 5. Step volumetric billowing gas puffs & gentle room dispersal after valve shutoff!
+    const jetDrag = Math.pow(0.985, dt * 60);
+    const dispDrag = Math.pow(0.972, dt * 60);
+    const ceilY = Math.max(66, g.nozzleY - 82);
+    let totalVisMass = 0;
+    for (let i = fg.puffs.length - 1; i >= 0; i--) {
+      const p = fg.puffs[i];
+      if (p.dispersing) {
+        p.disperseAge += dt;
+        if (p.disperseAge >= p.disperseDur) { fg.puffs.splice(i, 1); continue; }
+        p.vx *= dispDrag;
+        p.vy *= dispDrag;
+        p.x += (p.vx + p.driftX + Math.sin(nowSec * 1.1 + p.swirlPhase) * 14) * dt;
+        p.y += (p.vy + p.driftY + Math.cos(nowSec * 0.9 + p.swirlPhase) * 8) * dt;
+        p.rot += p.vrot * 0.45 * dt;
+        p.age += dt * 0.42;
+        const dp = p.disperseAge / p.disperseDur;
+        totalVisMass += (1 - dp);
+      } else {
+        p.age += dt;
+        if (p.age >= p.maxAge) { fg.puffs.splice(i, 1); continue; }
+        p.vx = p.vx * jetDrag + (p.isEddy ? 4 : 18) * dt;
+        p.vy = p.vy * jetDrag - (p.isEddy ? 1.5 : 4.5) * dt;
+        p.x += (p.vx + Math.sin(nowSec * 1.9 + p.swirlPhase) * 12) * dt;
+        p.y += (p.vy + Math.cos(nowSec * 1.6 + p.swirlPhase) * 10) * dt;
+        if (p.y < ceilY) {
+          p.y += (ceilY - p.y) * Math.min(1, dt * 5.6);
+          p.vy = Math.max(p.vy, 5);
+          p.vx += 16 * dt;
+        }
+        p.rot += p.vrot * dt;
+        totalVisMass += 1;
+      }
+    }
+    if (fg.disperseMode && fg.puffs.length === 0) fg.disperseMode = false;
+
+    const targetDensity = Math.min(1, totalVisMass / ((perfState.lite || isTouchMobile) ? 14 : 22));
+    fg.density += (targetDensity - fg.density) * Math.min(1, dt * 3.8);
+    if (fg.density < 0.004 && targetDensity === 0) fg.density = 0;
+
+    setCanvasDataset('factoryGas', fg.leaking ? 'leaking' : (fg.puffs.length > 0 ? 'dispersing' : 'idle'));
+
+    // 6. Render rotating 3D red valve handwheel on left pipe
+    drawFactoryRedValve(fg, g, nowSec, isNight);
+
+    // 7. Render pressurized fibrous steam throat cone & high-velocity nozzle streaks
+    if ((fg.leaking && fg.valveOpenAmt > 0.14) || fg.jetStreaks.length > 0) {
+      ctx.save();
+      if (fg.leaking && fg.valveOpenAmt > 0.14) {
+        const coneLen = (165 + Math.sin(nowSec * 28) * 14) * fg.valveOpenAmt;
+        const coneH = 74 * fg.valveOpenAmt;
+        ctx.save();
+        ctx.translate(g.nozzleX, g.nozzleY);
+        ctx.rotate(-0.18);
+        ctx.globalAlpha = (isNight ? 0.68 : 0.78) * fg.valveOpenAmt;
+        drawSprSafe(ctx, fxSprites.gasJetCore, -2, -coneH * 0.5, coneLen, coneH);
+        ctx.restore();
+      }
+      ctx.lineCap = 'round';
+      for (let i = 0; i < fg.jetStreaks.length; i++) {
+        const st = fg.jetStreaks[i];
+        const sp = st.age / st.maxAge;
+        const al = Math.sin(sp * Math.PI) * (isNight ? 0.24 : 0.30);
+        if (al <= 0.02) continue;
+        ctx.globalAlpha = al;
+        ctx.strokeStyle = 'rgba(232, 246, 244, 0.85)';
+        ctx.lineWidth = st.w * (1 - sp * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(st.x, st.y);
+        ctx.lineTo(st.x - Math.cos(st.ang) * st.len * (0.6 + sp * 0.6), st.y - Math.sin(st.ang) * st.len * (0.6 + sp * 0.6));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 8. Render sculpted multi-lobe volumetric gas clouds (with right-side emerald reactor bounce tint!)
+    if (fg.puffs.length > 0) {
+      ctx.save();
+      const nightDim = isNight ? 0.86 : 0.96;
+      for (let i = 0; i < fg.puffs.length; i++) {
+        const p = fg.puffs[i];
+        const ageFrac = Math.min(1, p.age / p.maxAge);
+        let alpha;
+        let rad;
+        if (p.dispersing) {
+          const dp = p.disperseAge / p.disperseDur;
+          const easeOut = Math.pow(1 - dp, 1.55);
+          alpha = p.alphaMax * easeOut * nightDim * 0.92;
+          rad = p.r0 + p.grow * (0.35 + ageFrac * 0.65 + dp * 0.72);
+        } else {
+          const fadeIn = Math.min(1, ageFrac / 0.14);
+          const fadeOut = ageFrac > 0.58 ? Math.pow(1 - (ageFrac - 0.58) / 0.42, 1.4) : 1;
+          alpha = p.alphaMax * fadeIn * fadeOut * nightDim;
+          rad = p.r0 + p.grow * Math.pow(ageFrac, 0.76);
+        }
+        if (alpha <= 0.012) continue;
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.globalAlpha = alpha;
+        drawSprSafe(ctx, fxSprites.gasCloud, -rad, -rad, rad * 2, rad * 2);
+
+        // Right-side gas puffs catch the emerald glow of the glowing bioreactor vat!
+        const greenMix = Math.max(0, Math.min(1, (p.x - stageW * 0.48) / (stageW * 0.42)));
+        if (greenMix > 0.05) {
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = alpha * greenMix * (isNight ? 0.54 : 0.38);
+          drawSprSafe(ctx, fxSprites.gasCloudGreen, -rad * 1.04, -rad * 1.04, rad * 2.08, rad * 2.08);
+        }
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // 9. Factory-styled volumetric light rays slicing RIGHT THROUGH the active gas clouds!
+    if (fg.density > 0.02) {
+      drawFactoryGasLightRays(fg.density, nowSec, isNight, false);
+    }
   }
 
   function drawCuteHeart(x, y, sz, col, alpha) {
@@ -2816,8 +3525,11 @@
     const activeSkin = getActiveRaccoonSkin();
     const isDachnik = activeSkin.id === 'dachnik'
       && chipImages.raccoonDachnikSit && chipImages.raccoonDachnikSit.complete && chipImages.raccoonDachnikSit.naturalWidth > 0;
-    const imgSit = isDachnik ? chipImages.raccoonDachnikSit : chipImages.raccoonSit;
-    const imgBellyDachnik = isDachnik ? chipImages.raccoonDachnikBelly : null;
+    const isBeekeeper = activeSkin.id === 'beekeeper'
+      && chipImages.raccoonBeekeeperSit && chipImages.raccoonBeekeeperSit.complete && chipImages.raccoonBeekeeperSit.naturalWidth > 0;
+    const isCustomSkin = isDachnik || isBeekeeper;
+    const imgSit = isBeekeeper ? chipImages.raccoonBeekeeperSit : (isDachnik ? chipImages.raccoonDachnikSit : chipImages.raccoonSit);
+    const imgBellyCustom = isBeekeeper ? chipImages.raccoonBeekeeperBelly : (isDachnik ? chipImages.raccoonDachnikBelly : null);
     const imgBellyBody = chipImages.raccoonBellyBody;
     const imgBellyParts = chipImages.raccoonBellyParts;
     if (!imgSit || !imgSit.complete || !imgSit.naturalWidth) return;
@@ -2871,7 +3583,7 @@
     setCanvasDataset('raccoonState', rc.bellyTimer > 0 ? 'belly' : (rc.strikeAnim > 0 ? 'strike' : (rc.moving ? 'move' : 'sit')));
     setCanvasDataset('raccoonX', Math.round(baseX));
     setCanvasDataset('raccoonY', Math.round(homeY - 24 * sc));
-    setCanvasDataset('raccoonSkin', isDachnik ? 'dachnik' : 'default');
+    setCanvasDataset('raccoonSkin', isBeekeeper ? 'beekeeper' : (isDachnik ? 'dachnik' : 'default'));
 
     const joyPop = 1 + Math.sin(rc.joyBounce * Math.PI) * 0.10;
     const breathe = 1 + Math.sin(nowSec * 2.5) * 0.020;
@@ -2894,8 +3606,8 @@
     ctx.save();
     ctx.scale(rc.facing * joyPop * strikeSqX, joyPop * strikeSqY);
 
-    const bellyReady = isDachnik
-      ? !!(imgBellyDachnik && imgBellyDachnik.complete && imgBellyDachnik.naturalWidth)
+    const bellyReady = isCustomSkin
+      ? !!(imgBellyCustom && imgBellyCustom.complete && imgBellyCustom.naturalWidth)
       : !!(imgBellyBody && imgBellyBody.complete && imgBellyBody.naturalWidth);
 
     if (rc.bellyBlend < 0.5 || !bellyReady) {
@@ -2909,15 +3621,20 @@
       ctx.rotate(trotPitch - flipTilt + strikeRot);
       ctx.scale(trotSquashX, trotSquashY);
 
-      if (isDachnik) {
-        // Gardener Raccoon («Костюм дачника»): 360x262 sprite scaled so paws ground identically at y = +5 while straw hat rises cleanly!
+      if (isCustomSkin) {
+        // Dressed Raccoon («Костюм дачника» 360x262 & «Костюм пасечника» 360x261): paws ground identically at y = +5!
         ctx.drawImage(imgSit, -58, -77, 114, 83);
         if (rc.blinkAmt > 0.16) {
           ctx.save();
           ctx.globalAlpha = Math.min(0.92, rc.blinkAmt * 1.15);
           ctx.fillStyle = '#141114';
-          ctx.beginPath(); ctx.ellipse(14.5, -45.5, 4.0, 2.9 * rc.blinkAmt, -0.08, 0, Math.PI * 2); ctx.fill();
-          ctx.beginPath(); ctx.ellipse(29.0, -46.2, 4.0, 2.9 * rc.blinkAmt, 0.08, 0, Math.PI * 2); ctx.fill();
+          if (isBeekeeper) {
+            ctx.beginPath(); ctx.ellipse(13.5, -45.5, 3.8, 2.7 * rc.blinkAmt, -0.06, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(27.5, -45.8, 3.8, 2.7 * rc.blinkAmt, 0.06, 0, Math.PI * 2); ctx.fill();
+          } else {
+            ctx.beginPath(); ctx.ellipse(14.5, -45.5, 4.0, 2.9 * rc.blinkAmt, -0.08, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(29.0, -46.2, 4.0, 2.9 * rc.blinkAmt, 0.08, 0, Math.PI * 2); ctx.fill();
+          }
           ctx.restore();
         }
       } else {
@@ -2936,12 +3653,12 @@
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = 0.17;
-        ctx.drawImage(fxSprites.glowWarm, -30, isDachnik ? -78 : -68, 78, 38);
+        ctx.drawImage(fxSprites.glowWarm, -30, isCustomSkin ? -78 : -68, 78, 38);
         ctx.restore();
       }
       ctx.restore();
-    } else if (isDachnik) {
-      // ---- GARDENER RACCOON («КОСТЮМ ДАЧНИКА») SMILING BELLY-UP REACTION! ----
+    } else if (isCustomSkin) {
+      // ---- DRESSED RACCOON («КОСТЮМ ДАЧНИКА» / «КОСТЮМ ПАСЕЧНИКА») SMILING BELLY-UP REACTION! ----
       const settle = (rc.bellyBlend - 0.5) * 2;
       const rock = Math.sin(nowSec * 6.0) * 0.056;
       const rollSettleRot = (1 - settle) * -0.45;
@@ -2951,9 +3668,13 @@
       ctx.save();
       ctx.rotate(rock + rollSettleRot);
       ctx.scale(wiggleSqX, wiggleSqY);
-      ctx.drawImage(imgBellyDachnik, -67, -64, 134, 70);
+      if (isBeekeeper) {
+        ctx.drawImage(imgBellyCustom, -67, -59, 134, 64);
+      } else {
+        ctx.drawImage(imgBellyCustom, -67, -64, 134, 70);
+      }
 
-      if (rc.blinkAmt > 0.20) {
+      if (!isBeekeeper && rc.blinkAmt > 0.20) {
         ctx.save();
         ctx.globalAlpha = Math.min(0.88, rc.blinkAmt * 1.1);
         ctx.fillStyle = '#141114';
@@ -3042,6 +3763,32 @@
     }
 
     ctx.restore(); // end facing scale
+    // Cute pair of little honeybees playfully buzzing around Beekeeper Raccoon's hat!
+    if (isBeekeeper) {
+      for (let bi = 0; bi < 2; bi++) {
+        const ang = nowSec * (2.6 + bi * 0.9) + bi * 3.14;
+        const bx = rc.facing * (bi === 0 ? -24 : 30) + Math.cos(ang) * (12 + bi * 5);
+        const by = (rc.bellyBlend >= 0.5 ? -56 : -70) + Math.sin(ang * 1.7) * 7;
+        const bFace = Math.sin(ang) < 0 ? 1 : -1;
+        const flap = Math.sin(nowSec * 46 + bi * 2.1);
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.scale(bFace, 1);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+        ctx.beginPath();
+        ctx.ellipse(-0.8, -2.5 + flap * 1.1, 2.6, 1.4, -0.45 + flap * 0.3, 0, Math.PI * 2);
+        ctx.ellipse(1.0, -2.3 - flap * 0.9, 2.1, 1.2, 0.35 - flap * 0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f8c828';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 3.4, 2.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#1b1306';
+        ctx.fillRect(-1.4, -2.0, 1.0, 4.0);
+        ctx.fillRect(0.6, -2.0, 1.0, 4.0);
+        ctx.restore();
+      }
+    }
     ctx.restore(); // end baseX/baseY transform
 
     // Floating cute pink & gold hearts rising above his tummy!
@@ -3069,13 +3816,14 @@
 
   // ==================== INTERACTIVE COSMETIC MAP PROPS (ALL 4 LOCATIONS!) ====================
   const bgMapCache = { w: 0, h: 0, srW: 0, srH: 0, drawW: 440, drawH: 782, offX: 0, offY: 0, stageDx: 0, stageDy: 0 };
-  const cachedPropGeoms = { key: '', thermos: null, pitcher: null, flask: null };
+  const cachedPropGeoms = { key: '', thermos: null, pitcher: null, flask: null, factoryValve: null };
   function invalidatePropGeomCache() {
     bgMapCache.w = 0;
     cachedPropGeoms.key = '';
     cachedPropGeoms.thermos = null;
     cachedPropGeoms.pitcher = null;
     cachedPropGeoms.flask = null;
+    cachedPropGeoms.factoryValve = null;
   }
   function updateBgMapCache() {
     if (!gameShell || !stageWrap) return;
@@ -3098,6 +3846,7 @@
     cachedPropGeoms.thermos = null;
     cachedPropGeoms.pitcher = null;
     cachedPropGeoms.flask = null;
+    cachedPropGeoms.factoryValve = null;
   }
 
   function bgNormToStage(nx, ny) {
@@ -3171,6 +3920,20 @@
     sceneProps.factoryFlask.fizz = 0;
     sceneProps.factoryFlask.bubbles.length = 0;
     sceneProps.factoryFlask.ripples.length = 0;
+    const fg = sceneEvent.factoryGas;
+    fg.active = false;
+    fg.leaking = false;
+    fg.disperseMode = false;
+    fg.remSec = 0;
+    fg.density = 0;
+    fg.valveOpenAmt = 0;
+    fg.valveAngle = 0;
+    fg.valveWobble = 0;
+    fg.puffs.length = 0;
+    fg.jetStreaks.length = 0;
+    fg.lastIntervalSec = getFactoryGasIntervalSec();
+    fg.cooldownSec = Math.min(180, fg.lastIntervalSec);
+    setCanvasDataset('factoryGas', null);
     setCanvasDataset('thermosOpen', sceneProps.thermos.open);
     setCanvasDataset('woodScratches', '0');
     setCanvasDataset('pitcherFoam', '0.00');
@@ -3368,6 +4131,28 @@
     return cachedPropGeoms.flask;
   }
 
+  function getFactoryValveGeom() {
+    if (bgMapCache.w !== stageW || bgMapCache.h !== stageH) updateBgMapCache();
+    if (cachedPropGeoms.factoryValve) return cachedPropGeoms.factoryValve;
+    // Exact pixel-measured coordinates from bg_factory.jpg (720x1280):
+    // Red 6-spoke handwheel hub at (0.084, 0.600) r=0.043; upper pipe nozzle flange right above pressure gauge at (0.132, 0.402)!
+    const pV = bgNormToStage(0.084, 0.600);
+    const pNoz = bgNormToStage(0.132, 0.402);
+    const r = Math.max(17, 0.043 * bgMapCache.drawW);
+    cachedPropGeoms.factoryValve = {
+      vx: pV.x,
+      vy: pV.y,
+      r,
+      nozzleX: Math.max(5, pNoz.x),
+      nozzleY: pNoz.y,
+      hitL: 0,
+      hitR: Math.max(pV.x + r + 26, 72),
+      hitT: pV.y - r - 24,
+      hitB: pV.y + r + 26
+    };
+    return cachedPropGeoms.factoryValve;
+  }
+
   // Hoisted static volumetric steam descriptors -> ZERO per-frame array/object allocations on Winter thermos!
   const THERMOS_STEAM_RIBBONS = [
     { side: -1, ph: 0.0, reach: 0.68, riseMul: 1.56, w: 7.4 },
@@ -3488,6 +4273,19 @@
     }
 
     if (loc === 'factory') {
+      // Check left-pipe red industrial gas valve FIRST (allows player to twist it shut & stop gas leak!)
+      const vg = getFactoryValveGeom();
+      if (x >= vg.hitL && x <= vg.hitR && y >= vg.hitT && y <= vg.hitB) {
+        const fg = sceneEvent.factoryGas;
+        if (fg.leaking) {
+          closeFactoryGasValve();
+        } else {
+          fg.valveWobble = 0.34;
+          Sound.playValveTurn(false, true);
+          Haptics.trigger('ui');
+        }
+        return true;
+      }
       const g = getFactoryFlaskGeom();
       if (x >= g.hitL && x <= g.hitR && y >= g.hitT && y <= g.hitB) {
         const fl = sceneProps.factoryFlask;
@@ -4075,6 +4873,28 @@
       }
       setCanvasDataset('beesScared', anyScared);
     }
+
+    // Subtle foreground Tyndall light rays & drifting upper mist when Factory gas fills the laboratory (3D depth!)
+    if (loc === 'factory' && sceneEvent.factoryGas.density > 0.03) {
+      const fg = sceneEvent.factoryGas;
+      const isNight = effectiveColorMode === 'dark';
+      drawFactoryGasLightRays(fg.density, nowSec, isNight, true);
+      if (fg.puffs.length > 0 && !perfState.lite) {
+        ctx.save();
+        for (let i = 0; i < fg.puffs.length; i += 4) {
+          const p = fg.puffs[i];
+          if (p.y > chipCY - chipSize * 0.12) continue;
+          const ageFrac = Math.min(1, p.age / p.maxAge);
+          const fade = p.dispersing
+            ? Math.pow(1 - (p.disperseAge / p.disperseDur), 1.6)
+            : Math.sin(ageFrac * Math.PI);
+          const rad = (p.r0 + p.grow * (0.45 + ageFrac * 0.55)) * 0.85;
+          ctx.globalAlpha = fade * (isNight ? 0.14 : 0.16);
+          drawSprSafe(ctx, fxSprites.gasCloud, p.x - rad, p.y - rad, rad * 2, rad * 2);
+        }
+        ctx.restore();
+      }
+    }
   }
 
   window.__HRUSTIM_PROPS__ = {
@@ -4085,18 +4905,37 @@
       woodScratches: sceneProps.woodScratches.length,
       pitcherFoam: sceneProps.summerPitcher.foamLevel,
       beesScared: sceneProps.summerPitcher.bees.some(b => b.fleeTimer > 0),
-      flaskBubbles: sceneProps.factoryFlask.bubbles.length
+      flaskBubbles: sceneProps.factoryFlask.bubbles.length,
+      factoryGasActive: sceneEvent.factoryGas.active,
+      factoryGasLeaking: sceneEvent.factoryGas.leaking,
+      factoryGasDispersing: sceneEvent.factoryGas.disperseMode,
+      factoryGasPuffs: sceneEvent.factoryGas.puffs.length,
+      factoryGasShutoffs: state.factoryValveShutoffs || 0
     }),
     getCoords: () => ({
       thermos: getWinterThermosGeom(),
       pitcher: getSummerPitcherGeom(),
-      flask: getFactoryFlaskGeom()
+      flask: getFactoryFlaskGeom(),
+      valve: getFactoryValveGeom()
     }),
+    getFactoryGasInfo: () => ({
+      active: sceneEvent.factoryGas.active,
+      leaking: sceneEvent.factoryGas.leaking,
+      disperseMode: sceneEvent.factoryGas.disperseMode,
+      density: Number(sceneEvent.factoryGas.density.toFixed(3)),
+      puffCount: sceneEvent.factoryGas.puffs.length,
+      shutoffs: state.factoryValveShutoffs || 0,
+      nextIntervalSec: getFactoryGasIntervalSec(),
+      cooldownSec: Math.round(sceneEvent.factoryGas.cooldownSec),
+      valveOpenAmt: Number(sceneEvent.factoryGas.valveOpenAmt.toFixed(3))
+    }),
+    triggerFactoryGas: (seed = true) => triggerTimedSceneEvent('factory', EVENT_DURATION_SEC, seed),
     getRaccoonInfo: () => ({
       equippedSkin: state.equippedRaccoonSkin || 'default',
       unlockedSkins: (state.unlockedRaccoonSkins || ['default']).slice(),
       hitReward: getRaccoonHitReward(),
-      damageMultiplier: getRaccoonDamageMultiplier()
+      damageMultiplier: getRaccoonDamageMultiplier(),
+      diamondPerHit: getRaccoonDiamondPerHit()
     }),
     tryTapAt: (x, y) => tryTapSceneProp(x, y)
   };

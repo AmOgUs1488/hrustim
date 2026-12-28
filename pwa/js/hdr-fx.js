@@ -833,14 +833,21 @@
         }
       } else if (loc === 'factory') {
         // Factory Day & Night: Sleek overhead industrial LED bars, tile wall sheen, glowing emerald bioreactor & stainless-steel horizon glint!
-        const ledLum = isNight ? 3.0 : 2.5;
-        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.17, cssW * 0.42, 34, ledLum * 0.84, ledLum * 0.98, ledLum, (isNight ? 0.24 : 0.19), 0, 2.0, 0);
-        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.16, cssW * 0.22, 11, ledLum * 1.08, ledLum * 1.15, ledLum * 1.20, 0.34 * shimmer(0.4, 0.05), 0, 0.0, 0);
+        const gasD = sc.factoryGasDensity || 0;
+        const ledLum = (isNight ? 3.0 : 2.5) + gasD * 0.45;
+        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.17, cssW * 0.42, 34, ledLum * 0.84, ledLum * 0.98, ledLum, (isNight ? 0.24 : 0.19) + gasD * 0.10, 0, 2.0, 0);
+        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.16, cssW * 0.22, 11, ledLum * 1.08, ledLum * 1.15, ledLum * 1.20, (0.34 + gasD * 0.14) * shimmer(0.4, 0.05), 0, 0.0, 0);
         // Brightest tiled backdrop sheen behind chip
         if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.44, cssW * 0.30, cssW * 0.24, 1.65, 2.15, 2.05, isNight ? 0.13 : 0.17, 0, 2.0, 0);
+        // Volumetric HDR light scattering right through active Factory gas clouds!
+        if (gasD > 0.04) {
+          const gSh = shimmer(1.6, 0.09);
+          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.46, cssH * 0.30, cssW * 0.32, 74, 2.15, 2.55, 2.48, 0.22 * gasD * gSh, -0.22, 2.0, 0);
+          if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.74, cssH * 0.32, cssW * 0.26, 66, 0.68, 2.75, 1.48, 0.20 * gasD * shimmer(2.9, 0.09), 0.28, 2.0, 0);
+        }
         // Emerald bioreactor glass tubes on right wall
-        const bioLum = isNight ? 3.3 : 2.6;
-        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.92, cssH * 0.31, 44, 56, 0.58, bioLum, 1.32, (isNight ? 0.36 : 0.23) * shimmer(1.2, 0.08), 0, 2.0, 0);
+        const bioLum = (isNight ? 3.3 : 2.6) + gasD * 0.38;
+        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.92, cssH * 0.31, 44, 56, 0.58, bioLum, 1.32, ((isNight ? 0.36 : 0.23) + gasD * 0.10) * shimmer(1.2, 0.08), 0, 2.0, 0);
         if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.92, cssH * 0.54, 34, 42, 0.52, bioLum * 0.94, 1.20, (isNight ? 0.30 : 0.19) * shimmer(3.0, 0.08), 0, 2.0, 0);
         // Stainless-steel workbench bright brushed-metal reflection right on the steel surface!
         if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.89, cssW * 0.44, 16, 1.95, 2.45, 2.38, isNight ? 0.19 : 0.23, 0, 2.0, 0);

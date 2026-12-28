@@ -1,6 +1,6 @@
 /* ХРУСТИМ! Module 1: Game Data, State Persistence, Economy Helpers & Toasts */
 'use strict';
-const APP_VERSION = '0.7.0 beta';
+const APP_VERSION = '0.7.1 beta';
 
   /* ================================================================
      1. GAME DATA & CONFIGURATION
@@ -268,11 +268,26 @@ const APP_VERSION = '0.7.0 beta';
       desc: 'Соломенная шляпка, красная бандана и холщовая сумка с лопаткой. Усиливает каждый удар енота на +25%!',
       diamondCost: 500,
       damageBonus: 0.25,
+      diamondPerHit: 0,
       sitKey: 'raccoonDachnikSit',
       bellyKey: 'raccoonDachnikBelly',
       badge: '+25% УРОН ЕНОТА',
       featured: true,
       tags: ['🐾 62 500 $ / удар', '⚡ +25% к урону енота']
+    },
+    {
+      id: 'beekeeper',
+      icon: '🐝',
+      name: 'Костюм пасечника',
+      desc: 'Соломенная шляпа с защитной сеткой, жилет с цветочком и медовой ложкой. Приносит +2 💎 за каждый удар енота!',
+      diamondCost: 1000,
+      damageBonus: 0,
+      diamondPerHit: 2,
+      sitKey: 'raccoonBeekeeperSit',
+      bellyKey: 'raccoonBeekeeperBelly',
+      badge: '+2 💎 / УДАР',
+      featured: true,
+      tags: ['💎 +2 алмаза / удар', '🐾 50 000 $ / удар']
     }
   ];
 
@@ -292,6 +307,7 @@ const APP_VERSION = '0.7.0 beta';
       unlockedLocations: ['classic'],
       unlockedRaccoonSkins: ['default'],
       equippedRaccoonSkin: 'default',
+      factoryValveShutoffs: 0,
       unlockedAchievements: [],
       achStats: {
         saucesUsed: 0,
@@ -365,6 +381,9 @@ const APP_VERSION = '0.7.0 beta';
         if (!RACCOON_SKINS.some(s => s.id === state.equippedRaccoonSkin) || !state.unlockedRaccoonSkins.includes(state.equippedRaccoonSkin)) {
           state.equippedRaccoonSkin = 'default';
         }
+        state.factoryValveShutoffs = (Number.isFinite(Number(state.factoryValveShutoffs)) && Number(state.factoryValveShutoffs) >= 0)
+          ? Math.floor(Number(state.factoryValveShutoffs))
+          : 0;
         if (!Array.isArray(state.unlockedAchievements)) state.unlockedAchievements = [];
         state.achStats = Object.assign({
           saucesUsed: 0, spiceBubblesPopped: 0, overdrivesUsed: 0,
@@ -412,7 +431,7 @@ const APP_VERSION = '0.7.0 beta';
   let lastSavedStateSig = '';
   function getStateSaveSignature() {
     const dr = state.dailyReward || {};
-    return `${Math.floor(state.coins)}|${state.diamonds}|${state.totalClicks}|${state.chipsBroken}|${state.currentChip}|${state.unlockedChips.join(',')}|${state.currentLocation}|${state.unlockedLocations.join(',')}|${(state.unlockedRaccoonSkins || []).join(',')}|${state.equippedRaccoonSkin || 'default'}|${(state.unlockedAchievements || []).length}|${dr.lastClaimDate || ''}|${dr.streak || 0}|${state.colorScheme}|${state.hdrEffectsEnabled}|${state.targetFps}|${state.perfHudEnabled}|${state.hapticsEnabled}|${state.soundEnabled}|${Math.round(state.toxicity)}|${state.activeSauce ? state.activeSauce.id : ''}|${state.activeToxin ? state.activeToxin.id : ''}|${state.overdriveEndsAt}|${state.debuffEndsAt}|${Object.keys(state.upgrades || {}).length}|${Object.values(state.upgrades || {}).join(',')}`;
+    return `${Math.floor(state.coins)}|${state.diamonds}|${state.totalClicks}|${state.chipsBroken}|${state.currentChip}|${state.unlockedChips.join(',')}|${state.currentLocation}|${state.unlockedLocations.join(',')}|${(state.unlockedRaccoonSkins || []).join(',')}|${state.equippedRaccoonSkin || 'default'}|${state.factoryValveShutoffs || 0}|${(state.unlockedAchievements || []).length}|${dr.lastClaimDate || ''}|${dr.streak || 0}|${state.colorScheme}|${state.hdrEffectsEnabled}|${state.targetFps}|${state.perfHudEnabled}|${state.hapticsEnabled}|${state.soundEnabled}|${Math.round(state.toxicity)}|${state.activeSauce ? state.activeSauce.id : ''}|${state.activeToxin ? state.activeToxin.id : ''}|${state.overdriveEndsAt}|${state.debuffEndsAt}|${Object.keys(state.upgrades || {}).length}|${Object.values(state.upgrades || {}).join(',')}`;
   }
   function saveState(force = true) {
     if (saveDebounceTimer) { clearTimeout(saveDebounceTimer); saveDebounceTimer = 0; }
@@ -441,6 +460,10 @@ const APP_VERSION = '0.7.0 beta';
   }
   function getRaccoonHitReward() {
     return Math.round(BASE_RACCOON_HIT_COINS * getRaccoonDamageMultiplier());
+  }
+  function getRaccoonDiamondPerHit() {
+    const skin = getActiveRaccoonSkin();
+    return (skin && skin.diamondPerHit) ? skin.diamondPerHit : 0;
   }
 
 

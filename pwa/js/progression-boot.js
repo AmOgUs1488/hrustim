@@ -494,17 +494,17 @@
       spInfoTitle.textContent = 'Журнал обновлений';
       spInfoBody.innerHTML = `
         <div class="changelog-entry">
-          <div class="changelog-ver"><span>Версия ${APP_VERSION}</span><span>⚙️</span></div>
+          <div class="changelog-ver"><span>Версия ${APP_VERSION}</span><span>🐝</span></div>
           <ul class="changelog-list">
-            <li><b>Технические улучшения:</b> проект разделён на чистые модульные файлы (HTML, CSS и JS) для стабильности и быстрой поддержки.</li>
-            <li><b>Оптимизация для слабых устройств:</b> ускорена физика соусов, сокращены лишние перерасчёты раскладки, добавлены жёсткие лимиты частиц и облегчённый режим рендера.</li>
+            <li><b>🐝 Костюм пасечника:</b> новый облик для енота в магазине — приносит +2 💎 за каждый удар.</li>
+            <li><b>💨 Завод: интерактивный вентиль:</b> раз в 5 минут на 2 минуты из трубы идёт объёмный газ со световыми лучами; тап по вентилю перекрывает поток, газ мягко рассеивается, а пауза до повтора растёт на +20%.</li>
+            <li><b>Багфикс.</b></li>
           </ul>
         </div>
         <div class="changelog-entry">
-          <div class="changelog-ver"><span>Версия 0.6.6 beta</span><span>✨</span></div>
+          <div class="changelog-ver"><span>Версия 0.7.0 beta</span><span>⚙️</span></div>
           <ul class="changelog-list">
-            <li><b>🏆 50 достижений и ежедневные награды:</b> кнопка кубка слева сверху, звания («Первый из крутых чипсов», «Супер-чипс») и ежедневные бонусы по дате устройства от дохода за 1 тап.</li>
-            <li><b>👒 Енот, термос и интерфейс:</b> облик «Костюм дачника» (500 💎, +25% к урону енота), плавный 3D-термос с паром, глубокие 3D-царапины и переименование нижней вкладки в «Улучшения».</li>
+            <li><b>Технические улучшения:</b> проект разделён на чистые модульные файлы и оптимизирован для слабых устройств.</li>
           </ul>
         </div>
       `;
@@ -573,7 +573,8 @@
         hpRatio: liveBasePixels > 0 ? Math.min(1, livePixels / liveBasePixels) : 1,
         chipCanvas: activeChipSrc,
         isGolden: chipState.variant === 'golden',
-        shattering: chipState.shattering || chipState.flicking || chipState.dissolving
+        shattering: chipState.shattering || chipState.flicking || chipState.dissolving,
+        factoryGasDensity: (state.currentLocation === 'factory' && sceneEvent.factoryGas) ? sceneEvent.factoryGas.density : 0
       };
     }
   );
@@ -795,7 +796,7 @@
   }
   if (urlParams.get('demoEvent') === '1') {
     const evLoc = state.currentLocation;
-    if (evLoc === 'winter' || evLoc === 'summer') {
+    if (evLoc === 'winter' || evLoc === 'summer' || evLoc === 'factory') {
       setTimeout(() => {
         resizeSkyCanvas();
         triggerTimedSceneEvent(evLoc, EVENT_DURATION_SEC, true);

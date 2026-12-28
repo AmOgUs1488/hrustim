@@ -622,10 +622,80 @@
       }
     }
 
+    function playValveTurn(opening, isTightClank = false) {
+      if (!state.soundEnabled) return;
+      const c = ensureCtx();
+      if (!c) return;
+      const t = c.currentTime;
+
+      if (isTightClank) {
+        // Short solid iron clank when tapping already-shut handwheel
+        const o = c.createOscillator();
+        const g = c.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(240, t);
+        o.frequency.exponentialRampToValueAtTime(110, t + 0.08);
+        g.gain.setValueAtTime(0.08, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.095);
+        o.connect(g).connect(c.destination);
+        o.start(t);
+        o.stop(t + 0.11);
+        return;
+      }
+
+      // Metallic cast-iron handwheel squeak (unscrewing rises, screwing shut drops + iron latch thud)
+      const sq = c.createOscillator();
+      const sqf = c.createBiquadFilter();
+      const sqg = c.createGain();
+      sq.type = 'sawtooth';
+      sqf.type = 'bandpass';
+      sqf.frequency.setValueAtTime(opening ? 640 : 520, t);
+      sqf.Q.value = 4.2;
+      sq.frequency.setValueAtTime(opening ? 320 : 520, t);
+      sq.frequency.exponentialRampToValueAtTime(opening ? 580 : 210, t + 0.24);
+      sqg.gain.setValueAtTime(0.001, t);
+      sqg.gain.linearRampToValueAtTime(0.065, t + 0.04);
+      sqg.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+      sq.connect(sqf).connect(sqg).connect(c.destination);
+      sq.start(t);
+      sq.stop(t + 0.30);
+
+      if (!opening) {
+        // Firm mechanical iron stop clunk as valve locks shut
+        const th = c.createOscillator();
+        const tg = c.createGain();
+        th.type = 'sine';
+        th.frequency.setValueAtTime(132, t + 0.14);
+        th.frequency.exponentialRampToValueAtTime(46, t + 0.26);
+        tg.gain.setValueAtTime(0.001, t + 0.14);
+        tg.gain.linearRampToValueAtTime(0.14, t + 0.155);
+        tg.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+        th.connect(tg).connect(c.destination);
+        th.start(t + 0.14);
+        th.stop(t + 0.30);
+      }
+
+      if (noiseBuf) {
+        const src = c.createBufferSource();
+        src.buffer = noiseBuf;
+        const bp = c.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(opening ? 1950 : 1650, t + 0.04);
+        bp.frequency.exponentialRampToValueAtTime(opening ? 1150 : 620, t + (opening ? 0.52 : 0.34));
+        bp.Q.value = 1.25;
+        const ng = c.createGain();
+        ng.gain.setValueAtTime(0.001, t + 0.04);
+        ng.gain.linearRampToValueAtTime(opening ? 0.12 : 0.075, t + 0.10);
+        ng.gain.exponentialRampToValueAtTime(0.001, t + (opening ? 0.54 : 0.36));
+        src.connect(bp).connect(ng).connect(c.destination);
+        src.start(t + 0.04, Math.random() * 0.1, opening ? 0.52 : 0.35);
+      }
+    }
+
     return {
       ensureCtx, playCrunch, playShatter, playRespawn, playCoin, playPour, playToxic, playUnlock,
       playSpicePop, playAcidDissolve, playWhoosh, playBurntFail, playGoldenCrit, playFireworkPop, playRaccoonChirp,
-      playThermosTwist, playWoodScratch, playPitcherFizz, playLabBubbles
+      playThermosTwist, playWoodScratch, playPitcherFizz, playLabBubbles, playValveTurn
     };
   })();
 

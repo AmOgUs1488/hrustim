@@ -8,9 +8,9 @@
     --glass-border-hi: rgba(255, 252, 242, 0.54);
     --glass-spec: inset 0 1.5px 1px rgba(255, 255, 255, 0.44), inset 0 -1px 2px rgba(0, 0, 0, 0.24);
     --glass-shadow: 0 10px 26px rgba(0, 0, 0, 0.42), 0 2px 8px rgba(0, 0, 0, 0.22);
-    --blur-sm: blur(10px) saturate(160%);
-    --blur-md: blur(14px) saturate(165%);
-    --blur-lg: blur(18px) saturate(175%);
+    --blur-sm: blur(7px) saturate(145%);
+    --blur-md: blur(8px) saturate(150%);
+    --blur-lg: blur(18px) saturate(170%);
     --gold-1: #fff5ba;
     --gold-2: #ffc83d;
     --gold-3: #e87a00;
@@ -1095,9 +1095,9 @@
 
   .status-toxic.idle {
     background:
-      linear-gradient(148deg, rgba(210, 255, 218, 0.14) 0%, rgba(18, 56, 26, 0.32) 100%);
-    border-color: rgba(132, 255, 146, 0.38);
-    box-shadow: inset 0 1.5px 1px rgba(220, 255, 224, 0.34), 0 6px 16px rgba(0, 0, 0, 0.32);
+      linear-gradient(148deg, rgba(210, 255, 218, 0.16) 0%, rgba(16, 46, 22, 0.52) 100%);
+    border-color: rgba(132, 255, 146, 0.42);
+    box-shadow: inset 0 1.5px 1px rgba(220, 255, 224, 0.34), 0 6px 16px rgba(0, 0, 0, 0.34);
   }
 
   .status-toxic.overdrive-ready {
@@ -1170,9 +1170,9 @@
   }
 
   .status-sauce.idle {
-    background: var(--glass-surface), rgba(38, 18, 9, 0.40);
+    background: var(--glass-surface), rgba(34, 16, 8, 0.58);
     border-color: var(--glass-border);
-    box-shadow: var(--glass-spec), 0 6px 16px rgba(0, 0, 0, 0.32);
+    box-shadow: var(--glass-spec), 0 6px 16px rgba(0, 0, 0, 0.36);
   }
 
   /* Glossy animated dripping sauce under right glass card */
@@ -1218,11 +1218,12 @@
     overflow: hidden;
     text-overflow: ellipsis;
     line-height: 1.1;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.78);
   }
 
-  .status-toxic .status-title { color: #d2ffd6; }
-  .status-sauce .status-title { color: #ffe2d8; }
-  .status-sauce.idle .status-title { color: #dec4a4; }
+  .status-toxic .status-title { color: #d8ffdc; }
+  .status-sauce .status-title { color: #ffe8e0; }
+  .status-sauce.idle .status-title { color: #f6e4c8; }
 
   .status-timer {
     margin-top: 1px;
