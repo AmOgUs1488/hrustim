@@ -1,6 +1,6 @@
 /* ХРУСТИМ! Module 1: Game Data, State Persistence, Economy Helpers & Toasts */
 'use strict';
-const APP_VERSION = '0.7.2 beta';
+const APP_VERSION = '0.7.5 beta';
 
   /* ================================================================
      1. GAME DATA & CONFIGURATION
@@ -182,6 +182,12 @@ const APP_VERSION = '0.7.2 beta';
       tags: ['🎅 Новый год', '⏱ ~15 мин игры']
     },
     {
+      id: 'canyon', icon: '🏜️', name: 'Каньон Чили',
+      desc: 'Новая проработанная веранда на краю каньона с койотом, камином, чайником и пустынным ветром.',
+      currency: 'diamonds', cost: 140, assetKey: 'bgCanyon', nightAssetKey: 'bgCanyon', themeColor: '#3a1808', nightThemeColor: '#120806',
+      tags: ['🤠 Дикий Запад', '⏱ ~1 ч игры', '🦊 Питомец койот']
+    },
+    {
       id: 'summer', icon: '☀️', name: 'Летняя терраса',
       desc: 'Солнечная деревянная беседка с цветами, лимонадом, золотыми лучами и тёплым летним стеклом.',
       currency: 'diamonds', cost: 260, assetKey: 'bgSummer', nightAssetKey: 'bgSummerNight', themeColor: '#4a3a22', nightThemeColor: '#0d1524',
@@ -316,6 +322,9 @@ const APP_VERSION = '0.7.2 beta';
         maxCombo: 0,
         rareHandled: 0,
         propInteractions: 0,
+        coyoteTaps: 0,
+        canyonKettleTaps: 0,
+        canyonFireDestroys: 0,
         totalDiamondsEarned: 3
       },
       dailyReward: {
@@ -324,6 +333,7 @@ const APP_VERSION = '0.7.2 beta';
         totalClaims: 0
       },
       colorScheme: 'auto', // 'auto' | 'light' | 'dark'
+      graphicsMode: 'quality', // 'performance' | 'quality'
       hdrEnabled: true,    // Wide-gamut Display-P3 UI profile
       hdrEffectsEnabled: true, // True WebGPU EDR HDR special-effects overlay (with SDR fallback)
       targetFps: 120,      // Working 60 / 120 FPS refresh rate selector
@@ -387,12 +397,14 @@ const APP_VERSION = '0.7.2 beta';
         if (!Array.isArray(state.unlockedAchievements)) state.unlockedAchievements = [];
         state.achStats = Object.assign({
           saucesUsed: 0, spiceBubblesPopped: 0, overdrivesUsed: 0,
-          maxCombo: 0, rareHandled: 0, propInteractions: 0, totalDiamondsEarned: 3
+          maxCombo: 0, rareHandled: 0, propInteractions: 0,
+          coyoteTaps: 0, canyonKettleTaps: 0, canyonFireDestroys: 0, totalDiamondsEarned: 3
         }, (state.achStats && typeof state.achStats === 'object') ? state.achStats : {});
         state.achStats.totalDiamondsEarned = Math.max(state.achStats.totalDiamondsEarned || 0, state.diamonds || 0);
         state.dailyReward = Object.assign({
           lastClaimDate: null, streak: 0, totalClaims: 0
         }, (state.dailyReward && typeof state.dailyReward === 'object') ? state.dailyReward : {});
+        state.graphicsMode = state.graphicsMode === 'performance' ? 'performance' : 'quality';
         state.hdrEnabled = true; // Wide-gamut Display-P3 profile
         state.hdrEffectsEnabled = state.hdrEffectsEnabled === undefined ? true : !!state.hdrEffectsEnabled;
         state.targetFps = (Number(state.targetFps) === 60) ? 60 : 120;

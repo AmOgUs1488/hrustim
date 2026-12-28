@@ -124,8 +124,8 @@
   function resizeCanvas() {
     const rect = stageWrap.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    // Smart GPU fill-rate cap: strict 1.0x in perf-lite (up to 89% fewer pixels on weak phones!), 1.25x on mobile, 2.0x desktop
-    const maxDpr = perfState.lite ? 1.0 : (isTouchMobile ? 1.25 : 2.0);
+    // Graphics Mode DPR: strict 1.0x in Performance mode (up to 4x less GPU fill-rate!), unrestricted up to 2.0x in Quality mode!
+    const maxDpr = perfState.lite ? 1.0 : (state.graphicsMode === 'quality' ? 2.0 : (isTouchMobile ? 1.25 : 2.0));
     const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     stageW = rect.width;
     stageH = rect.height;
@@ -146,6 +146,7 @@
     chipCY = 62 + (stageH - 62) * 0.49;
     chipSize = Math.min(stageW * 0.67, (stageH - 62) * 0.80, 266);
     if (typeof HdrFxLayer !== 'undefined' && HdrFxLayer.syncSize) HdrFxLayer.syncSize(stageW, stageH);
+    if (typeof Canyon3D !== 'undefined' && Canyon3D.resize) Canyon3D.resize();
     rebuildVolumetricCache();
     resizeSkyCanvas();
     if (typeof invalidatePropGeomCache === 'function') invalidatePropGeomCache();
@@ -1133,12 +1134,30 @@
       return;
     }
 
+    // In 11-layer 3D Chili Canyon, let outer veranda props & fallen floor items (Coyote, Chili Bottle, Kettle, Lasso, Barrel)
+    // claim taps & drag interactions outside the chip's core so the player can roll the bottle and push the lasso across the planks!
+    if (state.currentLocation === 'canyon' && Math.hypot(tapX - chipCX, tapY - chipCY) > chipSize * 0.44) {
+      if (tryTapSceneProp(tapX, tapY)) {
+        if (typeof Canyon3D !== 'undefined' && Canyon3D.isDraggingProp && Canyon3D.isDraggingProp() && stageWrap.setPointerCapture) {
+          try { stageWrap.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+        return;
+      }
+    }
+
     if (!handleChipTap(e.clientX, e.clientY, tapX, tapY)) {
-      tryTapSceneProp(tapX, tapY);
+      if (tryTapSceneProp(tapX, tapY) && typeof Canyon3D !== 'undefined' && Canyon3D.isDraggingProp && Canyon3D.isDraggingProp() && stageWrap.setPointerCapture) {
+        try { stageWrap.setPointerCapture(e.pointerId); } catch (_) {}
+      }
     }
   });
 
   stageWrap.addEventListener('pointermove', (e) => {
+    if (state.currentLocation === 'canyon' && typeof Canyon3D !== 'undefined' && Canyon3D.isDraggingProp && Canyon3D.isDraggingProp()) {
+      const rectM = getStageClientRect();
+      Canyon3D.onStagePointerMove(e.clientX - rectM.left, e.clientY - rectM.top);
+      return;
+    }
     if (!burntSwipe.active || e.pointerId !== burntSwipe.pointerId) return;
     if (chipState.variant !== 'burnt' || chipState.flicking) {
       burntSwipe.active = false;
@@ -1156,6 +1175,9 @@
   });
 
   function finishBurntPointer(e) {
+    if (typeof Canyon3D !== 'undefined' && Canyon3D.onStagePointerUp) {
+      Canyon3D.onStagePointerUp();
+    }
     if (!burntSwipe.active || e.pointerId !== burntSwipe.pointerId) return;
     const dx = e.clientX - burntSwipe.startX;
     const dy = e.clientY - burntSwipe.startY;
@@ -1173,6 +1195,7 @@
   }
   stageWrap.addEventListener('pointerup', finishBurntPointer);
   stageWrap.addEventListener('pointercancel', () => {
+    if (typeof Canyon3D !== 'undefined' && Canyon3D.onStagePointerUp) Canyon3D.onStagePointerUp();
     burntSwipe.active = false;
     burntSwipe.dragX = 0;
     burntSwipe.dragY = 0;
@@ -2476,8 +2499,8 @@
     lastTick = nowMs;
     const nowSec = nowMs * 0.001;
 
-    // Live weak-hardware FPS watchdog (engages perf-lite within ~1.2s if sustained < 33 FPS after warmup!)
-    if (rawDt > 0 && rawDt < 0.25 && nowMs > 2000) {
+    // Live weak-hardware FPS watchdog (only active outside explicit Quality mode so Quality never auto-downgrades!)
+    if (state.graphicsMode !== 'quality' && rawDt > 0 && rawDt < 0.25 && nowMs > 2000) {
       perfState.avgDt = perfState.avgDt * 0.90 + rawDt * 0.10;
       if (!perfState.lite && perfState.avgDt > 0.030) {
         perfState.slowFrames++;
@@ -2709,8 +2732,11 @@
     const lp = getSceneLightProfile();
     const comboBoost = Math.min(1, comboCount / 30);
 
-    // 1. TIMED SCENE EVENTS (5-min/2-min Fireworks & Summer Leaves!)
+    // 1. TIMED SCENE EVENTS (5-min/2-min Fireworks, Summer Leaves, Factory Gas & 10-Layer 3D Chili Canyon!)
     // Note: Volumetric light shafts now live on static GPU-composited <img id="vol-light-img"> -> ZERO full-screen canvas overdraw!
+    if (loc === 'canyon' && typeof Canyon3D !== 'undefined' && Canyon3D.stepAndRender) {
+      Canyon3D.stepAndRender(dt, nowSec);
+    }
     stepAndDrawSkyEvents(dt, nowSec);
 
     // 1B. Selective Dynamic Spotlight & Scene Ambient Glow Halo (clamped inside stage top -> ZERO y=0 cut line!)

@@ -2139,6 +2139,20 @@
       rimX: 0.34, rimY: 0.14, rimColor: 'rgba(255, 228, 148, 0.18)',
       bounceX: 0.50, bounceY: 0.92, bounceColor: 'rgba(218, 146, 64, 0.12)',
       reflectAlpha: 0.04, glowSprite: fxSprites.glowWarm
+    },
+    canyon_dark: {
+      keyX: 0.18, keyY: -0.86, shadowShiftX: -6, shadowSprite: fxSprites.shadowWarm, shadowAlpha: 0.64,
+      chipKeyColor: 'rgba(255, 206, 124, 0.22)', chipShadeColor: 'rgba(18, 6, 4, 0.28)',
+      rimX: 0.82, rimY: 0.28, rimColor: 'rgba(255, 162, 68, 0.28)',
+      bounceX: 0.72, bounceY: 0.90, bounceColor: 'rgba(255, 134, 48, 0.18)',
+      reflectAlpha: 0.08, glowSprite: fxSprites.glowWarm
+    },
+    canyon_light: {
+      keyX: 0.06, keyY: -0.88, shadowShiftX: -4, shadowSprite: fxSprites.shadowWarm, shadowAlpha: 0.54,
+      chipKeyColor: 'rgba(255, 224, 152, 0.20)', chipShadeColor: 'rgba(34, 12, 6, 0.20)',
+      rimX: 0.52, rimY: 0.20, rimColor: 'rgba(255, 178, 86, 0.24)',
+      bounceX: 0.68, bounceY: 0.90, bounceColor: 'rgba(255, 148, 62, 0.16)',
+      reflectAlpha: 0.06, glowSprite: fxSprites.glowWarm
     }
   };
 
@@ -2244,6 +2258,13 @@
       drawPool(vw * 0.94, vh * 0.32, vw * 0.62,
         isNight ? 'rgba(72, 255, 132, 0.38)' : 'rgba(70, 248, 126, 0.25)',
         isNight ? 'rgba(30, 214, 92, 0.14)' : 'rgba(32, 200, 92, 0.09)');
+    } else if (loc === 'canyon') {
+      // Warm Chili Canyon sunset sunbeams pouring through the wooden veranda opening!
+      drawBeam(vw * 0.50, vw * 0.36, vw * 0.50, vw * 0.92,
+        isNight ? 'rgba(255, 186, 98, 0.22)' : 'rgba(255, 198, 112, 0.28)',
+        isNight ? 'rgba(235, 114, 42, 0.08)' : 'rgba(245, 132, 52, 0.10)');
+      drawPool(vw * 0.86, vh * 0.68, vw * 0.42,
+        'rgba(255, 146, 48, 0.22)', 'rgba(232, 82, 22, 0.06)');
     } else {
       // Classic Wood Kitchen: Soft warm overhead spotlight + gentle diagonal sunbeams (zero hard trapezoid lines!)
       drawBeam(vw * 0.50, vw * 0.32, vw * 0.50, vw * 0.92,
@@ -4006,6 +4027,7 @@
     fg.jetStreaks.length = 0;
     fg.lastIntervalSec = getFactoryGasIntervalSec();
     fg.cooldownSec = Math.min(180, fg.lastIntervalSec);
+    if (typeof Canyon3D !== 'undefined' && Canyon3D.reset) Canyon3D.reset();
     setCanvasDataset('factoryGas', null);
     setCanvasDataset('thermosOpen', sceneProps.thermos.open);
     setCanvasDataset('woodScratches', '0');
@@ -4291,6 +4313,10 @@
 
   function tryTapSceneProp(x, y) {
     const loc = state.currentLocation || 'classic';
+
+    if (loc === 'canyon' && typeof Canyon3D !== 'undefined' && Canyon3D.tryTapStagePoint) {
+      return Canyon3D.tryTapStagePoint(x, y);
+    }
 
     if (loc === 'winter') {
       const g = getWinterThermosGeom();
@@ -5005,6 +5031,8 @@
       valveOpenAmt: Number(sceneEvent.factoryGas.valveOpenAmt.toFixed(3))
     }),
     triggerFactoryGas: (seed = true) => triggerTimedSceneEvent('factory', EVENT_DURATION_SEC, seed),
+    getCanyonInfo: () => (typeof Canyon3D !== 'undefined' ? Canyon3D.getDebugInfo() : null),
+    canyon: () => (typeof Canyon3D !== 'undefined' ? Canyon3D : null),
     getRaccoonInfo: () => ({
       equippedSkin: state.equippedRaccoonSkin || 'default',
       unlockedSkins: (state.unlockedRaccoonSkins || ['default']).slice(),

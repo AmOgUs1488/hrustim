@@ -24,6 +24,7 @@
 <input type="checkbox" id="ios-haptic-switch" switch class="ios-haptic-switch" tabindex="-1" aria-hidden="true">
 <label id="ios-haptic-label" for="ios-haptic-switch" aria-hidden="true" style="position:fixed;left:0;top:0;width:1px;height:1px;opacity:0.001;pointer-events:none;overflow:hidden;z-index:-1"></label>
 <div class="game-shell hdr-on" id="game-shell" data-theme="classic">
+  <canvas class="canyon-3d-canvas" id="canyon-3d-canvas" aria-hidden="true"></canvas>
   <div class="mood-overlay"></div>
   <canvas class="sky-event-canvas" id="sky-event-canvas" aria-hidden="true"></canvas>
 
@@ -114,7 +115,7 @@
         </button>
       </div>
       <div class="splash-meta-col">
-        <div class="splash-meta-pill" id="splash-version-pill">Версия 0.7.2 beta<br>Автосохранение <span style="color:#64ff86">✓</span></div>
+        <div class="splash-meta-pill" id="splash-version-pill">Версия 0.7.5 beta<br>Автосохранение <span style="color:#64ff86">✓</span></div>
         <div class="splash-prog-pill" id="splash-prog-pill">Прогресс: <span id="splash-prog-val">0</span><span class="coin-badge">$</span></div>
       </div>
     </div>
@@ -536,11 +537,11 @@
 
     <section class="sheet-panel" id="sheet-achievements">
       <div class="sheet-head">
-        <div class="sheet-title">🏆 ДОСТИЖЕНИЯ <span id="ach-count-pill" style="font-size:12px;opacity:0.8;margin-left:4px">0 / 50</span></div>
+        <div class="sheet-title">🏆 ДОСТИЖЕНИЯ <span id="ach-count-pill" style="font-size:12px;opacity:0.8;margin-left:4px">0 / 55</span></div>
         <button class="sheet-close" data-close-sheet type="button">✕</button>
       </div>
       <div class="sub-tabs" id="ach-subtabs">
-        <button class="sub-tab active" data-ach-filter="all" type="button">Все (50)</button>
+        <button class="sub-tab active" data-ach-filter="all" type="button">Все (55)</button>
         <button class="sub-tab" data-ach-filter="done" type="button">✓ Получены</button>
         <button class="sub-tab" data-ach-filter="todo" type="button">⏳ В процессе</button>
       </div>
@@ -643,11 +644,11 @@
 
   <!-- Splash info modal (Changelog / About) -->
   <div class="modal-backdrop" id="splash-info-modal" style="z-index:110" role="dialog" aria-modal="true">
-    <div class="modal-card" style="max-height:82vh;overflow-y:auto">
+    <div class="modal-card" style="max-height:84vh;max-width:356px">
       <div class="modal-icon" id="sp-info-icon">📰</div>
       <div class="modal-title" id="sp-info-title">Журнал обновлений</div>
-      <div class="modal-text" id="sp-info-body" style="text-align:left;width:100%"></div>
-      <div class="modal-actions" style="grid-template-columns:1fr">
+      <div class="modal-text" id="sp-info-body" style="text-align:left;width:100%;max-height:56vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:2px"></div>
+      <div class="modal-actions" style="grid-template-columns:1fr;flex-shrink:0">
         <button class="modal-btn cancel" id="sp-info-close" type="button">Закрыть</button>
       </div>
     </div>
@@ -702,12 +703,13 @@
   <div class="toast-wrap" id="toast-wrap"></div>
 </div>
 
-<!-- ==================== MODULAR GAME SCRIPTS (v0.7.2 beta) ==================== -->
+<!-- ==================== MODULAR GAME SCRIPTS (v0.7.5 beta) ==================== -->
 <script src="./js/assets.js"></script>
 <script src="./js/config.js"></script>
 <script src="./js/audio-haptics.js"></script>
 <script src="./js/hdr-fx.js"></script>
 <script src="./js/scene-props.js"></script>
+<script src="./js/canyon-3d.js"></script>
 <script src="./js/chip-physics.js"></script>
 <script src="./js/ui-sheets.js"></script>
 <script src="./js/progression-boot.js"></script>

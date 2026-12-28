@@ -1,5 +1,5 @@
 /* ХРУСТИМ! Offline-First Service Worker (GitHub Pages + iOS Safari PWA compatible) */
-const CACHE_NAME = 'hrustim-pwa-v0.7.2-beta';
+const CACHE_NAME = 'hrustim-pwa-v0.7.5-beta';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const PRECACHE_URLS = [
   './js/audio-haptics.js',
   './js/hdr-fx.js',
   './js/scene-props.js',
+  './js/canyon-3d.js',
   './js/chip-physics.js',
   './js/ui-sheets.js',
   './js/progression-boot.js',

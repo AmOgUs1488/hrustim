@@ -1,8 +1,8 @@
-/* ХРУСТИМ! Module 7: 50 Achievements, Daily Rewards, Changelog, Bootstrap & PWA Banner */
+/* ХРУСТИМ! Module 7: 55 Achievements, Daily Rewards, Changelog, Bootstrap & PWA Banner */
 'use strict';
 
   /* ================================================================
-     8B. 50 ACHIEVEMENTS SYSTEM + DAILY LOGIN REWARDS (DEVICE DATE)
+     8B. 55 ACHIEVEMENTS SYSTEM + DAILY LOGIN REWARDS (DEVICE DATE)
      ================================================================ */
   function getTotalUpgradesBought() {
     let sum = 0;
@@ -44,10 +44,11 @@
     { id: 'break_200',   icon: '🌪️', name: 'Буря из крошек',          desc: 'Разбей 200 чипсов.', target: 200, getVal: () => state.chipsBroken || 0 },
     { id: 'break_500',   icon: '☄️', name: 'Абсолютный разлом',       desc: 'Разбей 500 чипсов.', target: 500, getVal: () => state.chipsBroken || 0 },
     { id: 'break_1500',  icon: '🌋', name: 'Сотрясатель пачек',       desc: 'Разбей 1 500 чипсов.', target: 1500, getVal: () => state.chipsBroken || 0 },
-    // Локации (4)
+    // Локации (5)
     { id: 'loc_2',       icon: '❄️', name: 'Смена обстановки',        desc: 'Открой 2 локации.', target: 2, getVal: () => state.unlockedLocations.length },
     { id: 'loc_3',       icon: '☀️', name: 'Отпуск на террасе',       desc: 'Открой 3 локации.', target: 3, getVal: () => state.unlockedLocations.length },
-    { id: 'loc_all',     icon: '🗺️', name: 'Повелитель миров',        desc: 'Купи и открой все 4 локации!', target: 4, getVal: () => state.unlockedLocations.length },
+    { id: 'loc_canyon',  icon: '🏜️', name: 'Покоритель каньона',      desc: 'Открой локацию «Каньон Чили».', target: 1, getVal: () => state.unlockedLocations.includes('canyon') ? 1 : 0 },
+    { id: 'loc_all',     icon: '🗺️', name: 'Повелитель миров',        desc: 'Купи и открой все 5 локаций!', target: 5, getVal: () => state.unlockedLocations.length },
     { id: 'loc_factory', icon: '🏭', name: 'Главный технолог',        desc: 'Открой локацию «Секретный завод».', target: 1, getVal: () => state.unlockedLocations.includes('factory') ? 1 : 0 },
     // Улучшения и сила клика (8)
     { id: 'upg_1',       icon: '🔧', name: 'Первая прокачка',         desc: 'Купи первое улучшение.', target: 1, getVal: () => getTotalUpgradesBought() },
@@ -68,11 +69,15 @@
     { id: 'spice_20',    icon: '🌟', name: 'Мастер специй',           desc: 'Лопни 20 пузырей со специями.', target: 20, getVal: () => (state.achStats && state.achStats.spiceBubblesPopped) || 0 },
     { id: 'overdrive_1', icon: '☢️', name: 'Кислотный прорыв',        desc: 'Активируй Овердрайв x25.', target: 1, getVal: () => Math.max(isOverdriveActive() ? 1 : 0, (state.achStats && state.achStats.overdrivesUsed) || 0) },
     { id: 'combo_25',    icon: '🔥', name: 'Хруст-огонь!',            desc: 'Набери комбо-серию x25.', target: 25, getVal: () => Math.max(comboCount || 0, (state.achStats && state.achStats.maxCombo) || 0) },
-    // Редкие чипсы, енот, интерактив и ежедневные награды (4)
-    { id: 'rare_1',      icon: '✨', name: 'Редкая находка',          desc: 'Поймай золотую/сложенную или смахни подгорелую чипсу.', target: 1, getVal: () => (state.achStats && state.achStats.rareHandled) || 0 },
-    { id: 'raccoon_skin',icon: '👒', name: 'Стильный дачник',         desc: 'Купи «Костюм дачника» для енота.', target: 1, getVal: () => (state.unlockedRaccoonSkins || []).includes('dachnik') ? 1 : 0 },
-    { id: 'prop_1',      icon: '☕', name: 'Любопытный исследователь',desc: 'Взаимодействуй с предметом локации или погладь енота.', target: 1, getVal: () => (state.achStats && state.achStats.propInteractions) || 0 },
-    { id: 'daily_1',     icon: '🎁', name: 'Ежедневный ритуал',       desc: 'Забери свою первую ежедневную награду.', target: 1, getVal: () => (state.dailyReward && state.dailyReward.totalClaims) || 0 }
+    // Редкие чипсы, енот, Каньон Чили, интерактив и ежедневные награды (8)
+    { id: 'rare_1',            icon: '✨', name: 'Редкая находка',          desc: 'Поймай золотую/сложенную или смахни подгорелую чипсу.', target: 1, getVal: () => (state.achStats && state.achStats.rareHandled) || 0 },
+    { id: 'raccoon_skin',      icon: '👒', name: 'Стильный дачник',         desc: 'Купи «Костюм дачника» для енота.', target: 1, getVal: () => (state.unlockedRaccoonSkins || []).includes('dachnik') ? 1 : 0 },
+    { id: 'raccoon_beekeeper', icon: '🐝', name: 'Медовый пасечник',        desc: 'Купи «Костюм пасечника» для енота.', target: 1, getVal: () => (state.unlockedRaccoonSkins || []).includes('beekeeper') ? 1 : 0 },
+    { id: 'canyon_coyote',     icon: '🦊', name: 'Друг койота',             desc: 'Разбуди и поиграй с койотом на веранде каньона 3 раза.', target: 3, getVal: () => (state.achStats && state.achStats.coyoteTaps) || 0 },
+    { id: 'canyon_kettle',     icon: '🫖', name: 'Чаепитие на закате',      desc: 'Открой или закрой крышку чайника в каньоне 3 раза.', target: 3, getVal: () => (state.achStats && state.achStats.canyonKettleTaps) || 0 },
+    { id: 'canyon_fire_prank', icon: '🔥', name: 'Игры с огнём',            desc: 'Сожги лассо или лопни бутылку чили у камина в каньоне.', target: 1, getVal: () => (state.achStats && state.achStats.canyonFireDestroys) || 0 },
+    { id: 'prop_1',            icon: '☕', name: 'Любопытный исследователь',desc: 'Взаимодействуй с предметом локации или погладь енота.', target: 1, getVal: () => (state.achStats && state.achStats.propInteractions) || 0 },
+    { id: 'daily_1',           icon: '🎁', name: 'Ежедневный ритуал',       desc: 'Забери свою первую ежедневную награду.', target: 1, getVal: () => (state.dailyReward && state.dailyReward.totalClaims) || 0 }
   ];
 
   let achFilter = 'all';
@@ -129,6 +134,8 @@
     const total = ACHIEVEMENTS.length;
     const pct = Math.round((doneCount / Math.max(1, total)) * 100);
     if (elAchCountPill) elAchCountPill.textContent = `${doneCount} / ${total}`;
+    const allTabBtn = document.querySelector('#ach-subtabs [data-ach-filter="all"]');
+    if (allTabBtn) allTabBtn.textContent = `Все (${total})`;
 
     elAchBody.innerHTML = '';
     const sumCard = document.createElement('div');
@@ -174,7 +181,7 @@
       emp.className = 'empty-sheet-card';
       emp.innerHTML = `
         <div class="empty-sheet-icon">${achFilter === 'done' ? '🎯' : '👑'}</div>
-        <div class="empty-sheet-title">${achFilter === 'done' ? 'Пока нет полученных' : 'Все 50 достижений получены!'}</div>
+        <div class="empty-sheet-title">${achFilter === 'done' ? 'Пока нет полученных' : `Все ${total} достижений получены!`}</div>
         <div class="empty-sheet-desc">${achFilter === 'done' ? 'Тапай по чипсе, открывай вкусы и локации — первые достижения придут уже через минуту.' : 'Невероятно! Ты абсолютный чемпион «ХРУСТИМ!»'}</div>
       `;
       elAchBody.appendChild(emp);
@@ -411,7 +418,14 @@
         reward: computeDailyRewardForDay(dayNum, nextStreak, tapPower)
       };
     },
-    claimDailyReward: () => claimDailyReward()
+    claimDailyReward: () => claimDailyReward(),
+    getGraphicsMode: () => ({
+      mode: state.graphicsMode,
+      lite: perfState.lite,
+      hdrPerf: HdrFxLayer.getStatus().performanceMode,
+      hdrDpr: HdrFxLayer.getStatus().dpr,
+      canvasDpr: deviceMetrics.canvasDpr
+    })
   });
 
   /* ================================================================
@@ -494,17 +508,36 @@
       spInfoTitle.textContent = 'Журнал обновлений';
       spInfoBody.innerHTML = `
         <div class="changelog-entry">
-          <div class="changelog-ver"><span>Версия ${APP_VERSION}</span><span>🏭</span></div>
+          <div class="changelog-ver"><span>Версия ${APP_VERSION}</span><span>🏜️</span></div>
           <ul class="changelog-list">
-            <li><b>Исправление интерактивной сцены на локации «Завод»:</b> добавлено ответвление трубы, интерактивный вентиль с цветокоррекцией сцены без наложения и физика лёгкого газа с отскоком от колбы, стен и подъёмом вверх.</li>
+            <li><b>🏜️ Релиз локации «Каньон Чили»:</b> новая проработанная веранда на краю каньона с койотом теперь доступна в Магазине между Новогодней зимой и Летней террасой!</li>
+            <li><b>🔊 Новые звуки сцены:</b> звонкий стеклянный звон бутылки чили, приглушённый удар лассо и металлический звук крышки чугунного чайника.</li>
+            <li><b>🏆 +5 новых достижений (всего 55):</b> за костюм пасечника и секреты «Каньона Чили».</li>
+            <li><b>🚀 Режимы графики и оптимизация:</b> переключение «Производительность / Качество» в Настройках с умным ограничением HDR для слабых устройств.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
+          <div class="changelog-ver"><span>Версия 0.7.3 beta</span><span>🔥</span></div>
+          <ul class="changelog-list">
+            <li><b>Каньон Чили и физика веранды:</b> отдельный деревянный пол, физика огня в камине, койота, чайника, лассо и бутылки чили, тёплая палитра и прокрутка в Магазине.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
+          <div class="changelog-ver"><span>Версия 0.7.2 beta</span><span>🏭</span></div>
+          <ul class="changelog-list">
+            <li><b>Исправление интерактивной сцены на локации «Завод»:</b> добавлено ответвление трубы, интерактивный вентиль с цветокоррекцией сцены без наложения и физика лёгкого газа.</li>
           </ul>
         </div>
         <div class="changelog-entry">
           <div class="changelog-ver"><span>Версия 0.7.1 beta</span><span>🐝</span></div>
           <ul class="changelog-list">
-            <li><b>🐝 Костюм пасечника:</b> новый облик для енота в магазине — приносит +2 💎 за каждый удар.</li>
-            <li><b>💨 Завод: интерактивный вентиль:</b> раз в 5 минут на 2 минуты из трубы идёт объёмный газ со световыми лучами; тап по вентилю перекрывает поток, пауза до повтора растёт на +20%.</li>
-            <li><b>Багфикс.</b></li>
+            <li><b>Багфикс, костюм пасечника (+2 💎/удар) и газ на Заводе:</b> улучшено гауссово размытие интерфейса и добавлен интерактивный вентиль.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
+          <div class="changelog-ver"><span>Версия 0.7.0 beta</span><span>⚙️</span></div>
+          <ul class="changelog-list">
+            <li><b>Технические улучшения:</b> модульная архитектура, оптимизация под слабые устройства, 50 достижений и ежедневные награды.</li>
           </ul>
         </div>
       `;
@@ -512,7 +545,7 @@
       spInfoIcon.textContent = 'ℹ️';
       spInfoTitle.textContent = 'О игре «ХРУСТИМ!»';
       spInfoBody.innerHTML = `
-        <div>Версия <b>${APP_VERSION}</b> — картофельный кликер с физикой соусов, трещин, мини-взрывами чипсов, 50 достижениями, ежедневными наградами, активным енотом и WebGPU EDR HDR освещением.</div>
+        <div>Версия <b>${APP_VERSION}</b> — картофельный кликер с физикой соусов, трещин, мини-взрывами чипсов, ${ACHIEVEMENTS.length} достижениями, ежедневными наградами, активными питомцами и WebGPU EDR HDR освещением.</div>
         <div style="margin-top:6px;opacity:0.85">Автосохранение работает локально на вашем устройстве.</div>
       `;
     }
@@ -790,13 +823,37 @@
   }
   const locParam = urlParams.get('loc');
   if (locParam && LOCATIONS.some(l => l.id === locParam)) {
-    if (!state.unlockedLocations.includes(locParam)) state.unlockedLocations.push(locParam);
+    if (!state.unlockedLocations.includes(locParam)) {
+      state.unlockedLocations.push(locParam);
+    }
     state.currentLocation = locParam;
     applyThemeAndHdr(true);
   }
   if (urlParams.get('demoEvent') === '1') {
     const evLoc = state.currentLocation;
-    if (evLoc === 'winter' || evLoc === 'summer' || evLoc === 'factory') {
+    if (evLoc === 'canyon' && typeof Canyon3D !== 'undefined') {
+      setTimeout(() => {
+        Canyon3D.resize();
+        Canyon3D.triggerWindEvent(EVENT_DURATION_SEC, true);
+        if (urlParams.get('demoCanyonBoil') === '1') {
+          Canyon3D.triggerKettleBoil(true, true);
+          Canyon3D.toggleKettleLid();
+        }
+        if (urlParams.get('demoCanyonFire') === '1') {
+          Canyon3D.placePropNearFire('lasso');
+          Canyon3D.placePropNearFire('bottle');
+          let t = performance.now() * 0.001;
+          for (let f = 0; f < 34; f++) { t += 1 / 30; Canyon3D.stepAndRender(1 / 30, t); }
+        }
+        if (urlParams.get('demoCanyonRun') === '1') {
+          Canyon3D.triggerBottleFall(1);
+          Canyon3D.wakeCoyoteAndRun();
+          // Advance ~0.65s of live physics for screenshot capture so lid opens, steam rises, coyote sprints & knocks lasso!
+          let t = performance.now() * 0.001;
+          for (let f = 0; f < 22; f++) { t += 1 / 30; Canyon3D.stepAndRender(1 / 30, t); }
+        }
+      }, 100);
+    } else if (evLoc === 'winter' || evLoc === 'summer' || evLoc === 'factory') {
       setTimeout(() => {
         resizeSkyCanvas();
         triggerTimedSceneEvent(evLoc, EVENT_DURATION_SEC, true);

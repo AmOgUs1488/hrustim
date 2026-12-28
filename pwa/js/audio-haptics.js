@@ -692,10 +692,299 @@
       }
     }
 
+    function playDesertWind() {
+      if (!state.soundEnabled) return;
+      const c = ensureCtx();
+      if (!c || !noiseBuf) return;
+      const t = c.currentTime;
+      const src = c.createBufferSource();
+      src.buffer = noiseBuf;
+      src.loop = true;
+      const bp = c.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(340, t);
+      bp.frequency.exponentialRampToValueAtTime(780, t + 0.55);
+      bp.frequency.exponentialRampToValueAtTime(280, t + 1.15);
+      bp.Q.value = 3.2;
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.085, t + 0.35);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 1.20);
+      src.connect(bp).connect(g).connect(c.destination);
+      src.start(t);
+      src.stop(t + 1.24);
+    }
+
+    function playKettleWhistle() {
+      if (!state.soundEnabled) return;
+      const c = ensureCtx();
+      if (!c) return;
+      const t = c.currentTime;
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(1480, t);
+      o.frequency.exponentialRampToValueAtTime(2040, t + 0.35);
+      o.frequency.exponentialRampToValueAtTime(1820, t + 0.65);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.06, t + 0.14);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.68);
+      o.connect(g).connect(c.destination);
+      o.start(t);
+      o.stop(t + 0.72);
+    }
+
+    function playKettleLid(opening) {
+      if (!state.soundEnabled) return;
+      const c = ensureCtx();
+      if (!c) return;
+      const t = c.currentTime;
+      // Authentic metallic cast-iron lid scrape/clink (inharmonic iron partials + rim click!)
+      const partials = opening
+        ? [[640, 0.082, 0.17], [1245, 0.062, 0.14], [1920, 0.044, 0.11], [2860, 0.030, 0.085]]
+        : [[540, 0.095, 0.16], [1085, 0.072, 0.13], [1740, 0.048, 0.10], [2590, 0.032, 0.08]];
+      partials.forEach(([f, vol, dur], idx) => {
+        const off = opening ? idx * 0.008 : 0.014 + idx * 0.004;
+        const o = c.createOscillator();
+        const g = c.createGain();
+        o.type = idx === 0 ? 'triangle' : 'sine';
+        o.frequency.setValueAtTime(f + Math.random() * 24, t + off);
+        o.frequency.exponentialRampToValueAtTime(f * (opening ? 1.03 : 0.96), t + off + dur);
+        g.gain.setValueAtTime(0.001, t + off);
+        g.gain.linearRampToValueAtTime(vol, t + off + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.001, t + off + dur);
+        o.connect(g).connect(c.destination);
+        o.start(t + off);
+        o.stop(t + off + dur + 0.02);
+      });
+      // Crisp metallic contact transient
+      if (noiseBuf) {
+        const click = c.createBufferSource();
+        click.buffer = noiseBuf;
+        const hp = c.createBiquadFilter();
+        hp.type = 'bandpass';
+        hp.frequency.value = opening ? 3200 : 2600;
+        hp.Q.value = 3.6;
+        const cg = c.createGain();
+        cg.gain.setValueAtTime(0.001, t);
+        cg.gain.linearRampToValueAtTime(opening ? 0.085 : 0.10, t + 0.004);
+        cg.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+        click.connect(hp).connect(cg).connect(c.destination);
+        click.start(t, Math.random() * 0.1, 0.055);
+      }
+      // Solid cast-iron settle clank when closing lid
+      if (!opening) {
+        const cl = c.createOscillator();
+        const clg = c.createGain();
+        cl.type = 'triangle';
+        cl.frequency.setValueAtTime(215, t + 0.012);
+        cl.frequency.exponentialRampToValueAtTime(92, t + 0.095);
+        clg.gain.setValueAtTime(0.095, t + 0.012);
+        clg.gain.exponentialRampToValueAtTime(0.001, t + 0.105);
+        cl.connect(clg).connect(c.destination);
+        cl.start(t + 0.012);
+        cl.stop(t + 0.12);
+      }
+      // Warm rising steam puff when opening lid
+      if (opening && noiseBuf) {
+        const src = c.createBufferSource();
+        src.buffer = noiseBuf;
+        const bp = c.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(2200, t + 0.045);
+        bp.frequency.exponentialRampToValueAtTime(1250, t + 0.36);
+        bp.Q.value = 1.4;
+        const ng = c.createGain();
+        ng.gain.setValueAtTime(0.001, t + 0.045);
+        ng.gain.linearRampToValueAtTime(0.068, t + 0.105);
+        ng.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+        src.connect(bp).connect(ng).connect(c.destination);
+        src.start(t + 0.045, Math.random() * 0.1, 0.36);
+      }
+    }
+
+    function playBottleClink(fell = false) {
+      if (!state.soundEnabled) return;
+      const c = ensureCtx();
+      if (!c) return;
+      const t = c.currentTime;
+      // Bright crystalline glass bottle ringing chime (on tap, roll, fall or coyote touch!)
+      const strikes = fell
+        ? [[0.00, 1.0, 1.0], [0.075, 0.91, 0.72], [0.155, 0.84, 0.48]]
+        : [[0.00, 1.0, 0.88]];
+      const ringPartials = [2380, 3620, 4890];
+      strikes.forEach(([off, pitchMul, ampMul]) => {
+        ringPartials.forEach((baseF, idx) => {
+          const o = c.createOscillator();
+          const g = c.createGain();
+          o.type = 'sine';
+          const f = (baseF + (Math.random() - 0.5) * 65) * pitchMul;
+          const dur = (idx === 0 ? 0.28 : (idx === 1 ? 0.21 : 0.15)) * (fell ? 1.1 : 0.95);
+          const vol = (idx === 0 ? 0.068 : (idx === 1 ? 0.044 : 0.026)) * ampMul;
+          o.frequency.setValueAtTime(f, t + off);
+          o.frequency.exponentialRampToValueAtTime(f * 0.992, t + off + dur);
+          g.gain.setValueAtTime(0.001, t + off);
+          g.gain.linearRampToValueAtTime(vol, t + off + 0.003);
+          g.gain.exponentialRampToValueAtTime(0.001, t + off + dur);
+          o.connect(g).connect(c.destination);
+          o.start(t + off);
+          o.stop(t + off + dur + 0.02);
+        });
+      });
+      // Crisp tiny glass-on-glass/wood tap tick
+      if (noiseBuf) {
+        const src = c.createBufferSource();
+        src.buffer = noiseBuf;
+        const hp = c.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 4200;
+        const ng = c.createGain();
+        ng.gain.setValueAtTime(fell ? 0.065 : 0.045, t);
+        ng.gain.exponentialRampToValueAtTime(0.001, t + 0.022);
+        src.connect(hp).connect(ng).connect(c.destination);
+        src.start(t, Math.random() * 0.1, 0.03);
+      }
+    }
+
+    function playLassoThud(power = 1.0) {
+      if (!state.soundEnabled) return;
+      const c = ensureCtx();
+      if (!c) return;
+      const t = c.currentTime;
+      const p = Math.max(0.6, Math.min(1.4, power || 1.0));
+      // Muffled low woody thud (similar to tapping the oak barrel) + soft low-passed hemp rope rustle!
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(118 + Math.random() * 14, t);
+      o.frequency.exponentialRampToValueAtTime(44, t + 0.14);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.125 * p, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.155);
+      o.connect(g).connect(c.destination);
+      o.start(t);
+      o.stop(t + 0.17);
+
+      if (noiseBuf) {
+        const src = c.createBufferSource();
+        src.buffer = noiseBuf;
+        const lp = c.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(360, t);
+        lp.frequency.exponentialRampToValueAtTime(140, t + 0.10);
+        const ng = c.createGain();
+        ng.gain.setValueAtTime(0.001, t);
+        ng.gain.linearRampToValueAtTime(0.068 * p, t + 0.01);
+        ng.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+        src.connect(lp).connect(ng).connect(c.destination);
+        src.start(t, Math.random() * 0.12, 0.13);
+      }
+    }
+
+    function playBarrelThump() {
+      if (!state.soundEnabled) return;
+      const c = ensureCtx();
+      if (!c) return;
+      const t = c.currentTime;
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(145, t);
+      o.frequency.exponentialRampToValueAtTime(52, t + 0.15);
+      g.gain.setValueAtTime(0.14, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+      o.connect(g).connect(c.destination);
+      o.start(t);
+      o.stop(t + 0.19);
+    }
+
+    function playCoyoteYip() {
+      if (!state.soundEnabled) return;
+      const c = ensureCtx();
+      if (!c) return;
+      const t = c.currentTime;
+      [[640, 1180, 0, 0.09], [780, 1340, 0.11, 0.10]].forEach(([f0, f1, off, dur]) => {
+        const o = c.createOscillator();
+        const g = c.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(f0, t + off);
+        o.frequency.exponentialRampToValueAtTime(f1, t + off + dur);
+        g.gain.setValueAtTime(0.001, t + off);
+        g.gain.linearRampToValueAtTime(0.10, t + off + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, t + off + dur + 0.03);
+        o.connect(g).connect(c.destination);
+        o.start(t + off);
+        o.stop(t + off + dur + 0.04);
+      });
+    }
+
+    function playFireIgnite() {
+      if (!state.soundEnabled) return;
+      const c = ensureCtx();
+      if (!c || !noiseBuf) return;
+      const t = c.currentTime;
+      const src = c.createBufferSource();
+      src.buffer = noiseBuf;
+      const bp = c.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(520, t);
+      bp.frequency.exponentialRampToValueAtTime(1680, t + 0.14);
+      bp.frequency.exponentialRampToValueAtTime(340, t + 0.55);
+      bp.Q.value = 1.6;
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.14, t + 0.07);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.58);
+      src.connect(bp).connect(g).connect(c.destination);
+      src.start(t, Math.random() * 0.1, 0.60);
+    }
+
+    function playBottlePop() {
+      if (!state.soundEnabled) return;
+      const c = ensureCtx();
+      if (!c) return;
+      const t = c.currentTime;
+      // Pressurized glass pop + crystalline glass shatter burst!
+      const pop = c.createOscillator();
+      const pg = c.createGain();
+      pop.type = 'sine';
+      pop.frequency.setValueAtTime(240, t);
+      pop.frequency.exponentialRampToValueAtTime(62, t + 0.10);
+      pg.gain.setValueAtTime(0.22, t);
+      pg.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+      pop.connect(pg).connect(c.destination);
+      pop.start(t); pop.stop(t + 0.14);
+      [2350, 1890, 1420, 2780].forEach((f, idx) => {
+        const off = 0.015 + idx * 0.025;
+        const o = c.createOscillator();
+        const g = c.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(f + Math.random() * 140, t + off);
+        o.frequency.exponentialRampToValueAtTime(f * 0.72, t + off + 0.09);
+        g.gain.setValueAtTime(0.07, t + off);
+        g.gain.exponentialRampToValueAtTime(0.001, t + off + 0.10);
+        o.connect(g).connect(c.destination);
+        o.start(t + off); o.stop(t + off + 0.12);
+      });
+      if (noiseBuf) {
+        const src = c.createBufferSource();
+        src.buffer = noiseBuf;
+        const hp = c.createBiquadFilter();
+        hp.type = 'highpass'; hp.frequency.value = 2200;
+        const ng = c.createGain();
+        ng.gain.setValueAtTime(0.11, t);
+        ng.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        src.connect(hp).connect(ng).connect(c.destination);
+        src.start(t, Math.random() * 0.1, 0.24);
+      }
+    }
+
     return {
       ensureCtx, playCrunch, playShatter, playRespawn, playCoin, playPour, playToxic, playUnlock,
       playSpicePop, playAcidDissolve, playWhoosh, playBurntFail, playGoldenCrit, playFireworkPop, playRaccoonChirp,
-      playThermosTwist, playWoodScratch, playPitcherFizz, playLabBubbles, playValveTurn
+      playThermosTwist, playWoodScratch, playPitcherFizz, playLabBubbles, playValveTurn,
+      playDesertWind, playKettleWhistle, playKettleLid, playBottleClink, playLassoThud, playBarrelThump, playCoyoteYip,
+      playFireIgnite, playBottlePop
     };
   })();
 

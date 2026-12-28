@@ -173,8 +173,23 @@
     let needsClear = false;
     let toxMoteAcc = 0;
     let enabled = true;
+    let performanceMode = false;
+    let stageOffsetDx = 0;
+    let stageOffsetDy = 0;
     let getSceneCtxFn = null;
     const statusListeners = [];
+
+    function refreshStageOffsets() {
+      if (typeof gameShell !== 'undefined' && gameShell && stageEl) {
+        const sr = gameShell.getBoundingClientRect();
+        const tr = stageEl.getBoundingClientRect();
+        stageOffsetDx = tr.left - sr.left;
+        stageOffsetDy = tr.top - sr.top;
+      } else if (typeof bgMapCache !== 'undefined') {
+        stageOffsetDx = bgMapCache.stageDx || 0;
+        stageOffsetDy = bgMapCache.stageDy || 0;
+      }
+    }
 
     // Transient HDR particle pools (tap flashes, CRIT/shatter sparks, shockwaves, toxic spores)
     const fxItems = [];
@@ -255,7 +270,8 @@
     }
 
     function applyCanvasSize(c, w, h) {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const maxDpr = performanceMode ? 1 : 2;
+      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
       curDpr = dpr;
       status.dpr = Number(dpr.toFixed(2));
       const bw = Math.max(1, Math.round(w * dpr));
@@ -375,9 +391,10 @@
         if (!w || !h || w < 2 || h < 2) return;
         cssW = w;
         cssH = h;
+        refreshStageOffsets();
         if (overlayCanvas) applyCanvasSize(overlayCanvas, cssW, cssH);
         if (rafId === null) {
-          if (enabled) refreshSceneLighting();
+          if (enabled && !performanceMode) refreshSceneLighting();
           else if (needsClear) clearFrame();
         }
       };
@@ -517,36 +534,39 @@
       ensureRunning();
     }
 
-    // 1. Tap flash & crisp sparks (linear HDR peaks ~2.0–3.5 for 150–300ms)
-    // 2. CRIT impulse & golden sparks (linear HDR peaks ~3.0–5.0 with snappy decay)
+    // 1. Tap flash & crisp sparks (linear HDR peaks ~2.0–3.5 for 150–300ms; capped in Performance mode!)
+    // 2. CRIT impulse & golden sparks (linear HDR peaks ~3.0–5.0 with snappy decay; capped in Performance mode!)
     function spawnTap(x, y, isCrit = false, overdrive = false) {
       if (!enabled) return;
       const sc = getSceneInfo();
       if (!sc.visible) return;
+      const pMul = performanceMode ? 0.78 : 1.0;
 
       if (isCrit) {
-        // CRIT blazing core impulse (peak ~4.2) + HDR ring (peak ~3.4) + golden directional sparks (peaks ~3.2–4.8)
+        // CRIT blazing core impulse + HDR ring + golden directional sparks
         pushItem({
           kind: 0, x, y, vx: 0, vy: 0, drag: 1,
           hw: 24, hh: 24, grow: 260, angle: 0, extra: 0,
-          r: overdrive ? 1.35 : 4.3,
-          g: overdrive ? 4.4 : 3.4,
-          b: overdrive ? 1.65 : 1.15,
+          r: (overdrive ? 1.35 : 4.3) * pMul,
+          g: (overdrive ? 4.4 : 3.4) * pMul,
+          b: (overdrive ? 1.65 : 1.15) * pMul,
           alpha: 0.94, age: 0, maxAge: 0.24
         });
-        pushItem({
-          kind: 3, x, y, vx: 0, vy: 0, drag: 1,
-          hw: 14, hh: 14, grow: 320, angle: 0, extra: 0.14,
-          r: overdrive ? 1.2 : 3.6,
-          g: overdrive ? 3.8 : 2.9,
-          b: overdrive ? 1.5 : 1.0,
-          alpha: 0.85, age: 0, maxAge: 0.28
-        });
-        const count = 15;
+        if (!performanceMode) {
+          pushItem({
+            kind: 3, x, y, vx: 0, vy: 0, drag: 1,
+            hw: 14, hh: 14, grow: 320, angle: 0, extra: 0.14,
+            r: overdrive ? 1.2 : 3.6,
+            g: overdrive ? 3.8 : 2.9,
+            b: overdrive ? 1.5 : 1.0,
+            alpha: 0.85, age: 0, maxAge: 0.28
+          });
+        }
+        const count = performanceMode ? 5 : 15;
         for (let i = 0; i < count; i++) {
           const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.34;
           const spd = 210 + Math.random() * 290;
-          const lum = 3.2 + Math.random() * 1.6; // 3.2 – 4.8 linear HDR!
+          const lum = (3.2 + Math.random() * 1.6) * pMul; // 3.2 – 4.8 linear HDR (capped in perf mode)
           pushItem({
             kind: 1,
             x: x + Math.cos(ang) * 4,
@@ -568,28 +588,30 @@
           });
         }
       } else {
-        // Regular tap short flash (peak ~2.6, 175ms) + directional sparks (peaks ~2.1–3.4, 180–285ms)
+        // Regular tap short flash + directional sparks
         pushItem({
           kind: 0, x, y, vx: 0, vy: 0, drag: 1,
           hw: 16, hh: 16, grow: 190, angle: 0, extra: 0,
-          r: overdrive ? 0.95 : 2.65,
-          g: overdrive ? 2.85 : 2.28,
-          b: overdrive ? 1.15 : 1.48,
+          r: (overdrive ? 0.95 : 2.65) * pMul,
+          g: (overdrive ? 2.85 : 2.28) * pMul,
+          b: (overdrive ? 1.15 : 1.48) * pMul,
           alpha: 0.88, age: 0, maxAge: 0.175
         });
-        pushItem({
-          kind: 3, x, y, vx: 0, vy: 0, drag: 1,
-          hw: 10, hh: 10, grow: 230, angle: 0, extra: 0.12,
-          r: overdrive ? 0.85 : 2.25,
-          g: overdrive ? 2.45 : 2.05,
-          b: overdrive ? 1.05 : 1.55,
-          alpha: 0.62, age: 0, maxAge: 0.21
-        });
-        const count = 8;
+        if (!performanceMode) {
+          pushItem({
+            kind: 3, x, y, vx: 0, vy: 0, drag: 1,
+            hw: 10, hh: 10, grow: 230, angle: 0, extra: 0.12,
+            r: overdrive ? 0.85 : 2.25,
+            g: overdrive ? 2.45 : 2.05,
+            b: overdrive ? 1.05 : 1.55,
+            alpha: 0.62, age: 0, maxAge: 0.21
+          });
+        }
+        const count = performanceMode ? 3 : 8;
         for (let i = 0; i < count; i++) {
           const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.52;
           const spd = 155 + Math.random() * 215;
-          const lum = 2.1 + Math.random() * 1.35; // 2.1 – 3.45 linear HDR!
+          const lum = (2.1 + Math.random() * 1.35) * pMul;
           pushItem({
             kind: 1,
             x: x + Math.cos(ang) * 3,
@@ -618,37 +640,40 @@
       if (!enabled) return;
       const sc = getSceneInfo();
       if (!sc.visible) return;
+      const pMul = performanceMode ? 0.78 : 1.0;
 
       pushItem({
         kind: 0, x, y, vx: 0, vy: 0, drag: 1,
         hw: 36, hh: 36, grow: 420, angle: 0, extra: 0,
-        r: overdrive ? 1.6 : 5.0,
-        g: overdrive ? 4.9 : 4.0,
-        b: overdrive ? 1.9 : 1.55,
+        r: (overdrive ? 1.6 : 5.0) * pMul,
+        g: (overdrive ? 4.9 : 4.0) * pMul,
+        b: (overdrive ? 1.9 : 1.55) * pMul,
         alpha: 0.98, age: 0, maxAge: 0.30
       });
       pushItem({
         kind: 3, x, y, vx: 0, vy: 0, drag: 1,
         hw: 18, hh: 18, grow: 520, angle: 0, extra: 0.15,
-        r: overdrive ? 1.3 : 4.2,
-        g: overdrive ? 4.2 : 3.3,
-        b: overdrive ? 1.6 : 1.1,
+        r: (overdrive ? 1.3 : 4.2) * pMul,
+        g: (overdrive ? 4.2 : 3.3) * pMul,
+        b: (overdrive ? 1.6 : 1.1) * pMul,
         alpha: 0.92, age: 0, maxAge: 0.34
       });
-      pushItem({
-        kind: 3, x, y, vx: 0, vy: 0, drag: 1,
-        hw: 10, hh: 10, grow: 340, angle: 0, extra: 0.12,
-        r: overdrive ? 1.1 : 3.4,
-        g: overdrive ? 3.5 : 2.8,
-        b: overdrive ? 1.35 : 1.2,
-        alpha: 0.78, age: 0, maxAge: 0.28
-      });
+      if (!performanceMode) {
+        pushItem({
+          kind: 3, x, y, vx: 0, vy: 0, drag: 1,
+          hw: 10, hh: 10, grow: 340, angle: 0, extra: 0.12,
+          r: overdrive ? 1.1 : 3.4,
+          g: overdrive ? 3.5 : 2.8,
+          b: overdrive ? 1.35 : 1.2,
+          alpha: 0.78, age: 0, maxAge: 0.28
+        });
+      }
 
-      const count = 24;
+      const count = performanceMode ? 8 : 24;
       for (let i = 0; i < count; i++) {
         const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.28;
         const spd = 230 + Math.random() * 340;
-        const lum = 3.2 + Math.random() * 1.8; // 3.2 – 5.0 linear HDR!
+        const lum = (3.2 + Math.random() * 1.8) * pMul;
         pushItem({
           kind: 1,
           x: x + Math.cos(ang) * (6 + Math.random() * 14),
@@ -676,28 +701,31 @@
       if (!enabled) return;
       const sc = getSceneInfo();
       if (!sc.visible) return;
+      const pMul = performanceMode ? 0.78 : 1.0;
 
-      // Blazing photorealistic firework core flash (linear peak ~3.8–4.8) + radial shock bloom
+      // Blazing photorealistic firework core flash + radial shock bloom
       pushItem({
         kind: 0, x, y, vx: 0, vy: 0, drag: 1,
         hw: 20 * scaleMul, hh: 20 * scaleMul, grow: 145 * scaleMul, angle: 0, extra: 0,
-        r: Math.max(2.2, rCol * 4.6),
-        g: Math.max(2.2, gCol * 4.6),
-        b: Math.max(2.2, bCol * 4.6),
+        r: Math.max(2.2, rCol * 4.6) * pMul,
+        g: Math.max(2.2, gCol * 4.6) * pMul,
+        b: Math.max(2.2, bCol * 4.6) * pMul,
         alpha: 0.96, age: 0, maxAge: 0.34
       });
-      pushItem({
-        kind: 2, x, y, vx: 0, vy: 0, drag: 1,
-        hw: 36 * scaleMul, hh: 36 * scaleMul, grow: 230 * scaleMul, angle: 0, extra: 0,
-        r: rCol * 3.1, g: gCol * 3.1, b: bCol * 3.1,
-        alpha: 0.52, age: 0, maxAge: 0.48
-      });
+      if (!performanceMode) {
+        pushItem({
+          kind: 2, x, y, vx: 0, vy: 0, drag: 1,
+          hw: 36 * scaleMul, hh: 36 * scaleMul, grow: 230 * scaleMul, angle: 0, extra: 0,
+          r: rCol * 3.1, g: gCol * 3.1, b: bCol * 3.1,
+          alpha: 0.52, age: 0, maxAge: 0.48
+        });
+      }
 
-      const count = 18;
+      const count = performanceMode ? 6 : 18;
       for (let i = 0; i < count; i++) {
         const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.16;
         const spd = (88 + Math.random() * 92) * scaleMul;
-        const lum = 2.6 + Math.random() * 1.8; // 2.6 – 4.4 linear HDR firework sparks!
+        const lum = (2.6 + Math.random() * 1.8) * pMul;
         pushItem({
           kind: 1,
           x, y,
@@ -758,10 +786,11 @@
       }
     }
 
-    // 5. Realistic Photorealistic Scene HDR Lights: Brightest Areas, Sun, Optical Glints, Lamps, Bulbs & Bioreactor across ALL 4 Locations!
+    // 5. Realistic Photorealistic Scene HDR Lights: Brightest Areas, Sun, Optical Glints, Lamps, Bulbs & Bioreactor across ALL 5 Locations!
+    // In Performance mode, skip continuous ambient scene & chip HDR lights to save GPU bandwidth on weak devices.
     function packSceneHdrLights(sc, nowSec, startIdx) {
       let c = startIdx;
-      if (cssW < 2 || cssH < 2 || !enabled) return c;
+      if (cssW < 2 || cssH < 2 || !enabled || performanceMode) return c;
       const loc = sc.loc || 'classic';
       const isNight = !!sc.isNight;
       const shimmer = (phase, amp = 0.08) => 1.0 + Math.sin(nowSec * 2.4 + phase) * amp;
@@ -852,6 +881,29 @@
         // Stainless-steel workbench bright brushed-metal reflection right on the steel surface!
         if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.89, cssW * 0.44, 16, 1.95, 2.45, 2.38, isNight ? 0.19 : 0.23, 0, 2.0, 0);
         if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.70, cssH * 0.885, 34, 5, 2.55, 2.95, 2.85, 0.44 * shimmer(4.1, 0.10), 0, 0.0, 0);
+      } else if (loc === 'canyon') {
+        // Chili Canyon 11-Layer 3D Sunset Veranda: Radiant golden-orange sunset sun dome, live wind-synced Edison bulbs & hearth!
+        const sunLum = isNight ? 2.20 : 3.45;
+        if (c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.44, cssW * 0.48, cssW * 0.28, sunLum, sunLum * 0.64, sunLum * 0.22, isNight ? 0.16 : 0.30, 0, 2.0, 0);
+        if (!isNight && c < MAX_INSTANCES) writeInstance(c++, cssW * 0.50, cssH * 0.43, cssW * 0.18, cssW * 0.14, 3.85, 2.85, 1.15, 0.26, 0, 0.0, 0);
+        if (typeof Canyon3D !== 'undefined' && Canyon3D.getHdrLights) {
+          const cl = Canyon3D.getHdrLights();
+          const stDx = stageOffsetDx;
+          const stDy = stageOffsetDy;
+          for (let i = 0; i < cl.bulbs.length; i++) {
+            const bx = cl.bulbs[i].x - stDx;
+            const by = cl.bulbs[i].y - stDy;
+            if (by < -10 || by > cssH + 10) continue;
+            const sh = shimmer(i * 1.1, 0.08);
+            if (c < MAX_INSTANCES) writeInstance(c++, bx, by, 24, 24, 2.80, 1.92, 0.72, (isNight ? 0.28 : 0.22) * sh, 0, 2.0, 0);
+            if (c < MAX_INSTANCES) writeInstance(c++, bx, by, 7.5, 7.5, 3.65, 2.85, 1.30, 0.66 * sh, 0, 0.0, 0);
+          }
+          const fx = cl.fireX - stDx, fy = cl.fireY - stDy;
+          if (fy > 0 && fy < cssH + 24) {
+            const flk = cl.fireFlicker || 0.9;
+            if (c < MAX_INSTANCES) writeInstance(c++, fx, fy - 10, 38, 30, 3.25 * flk, 1.56 * flk, 0.42, 0.28 * flk, 0, 2.0, 0);
+          }
+        }
       } else {
         // Classic Wood Kitchen (Day sunlit wood wall & countertop bounce vs Night warm tungsten pendant & table glow!)
         if (!isNight) {
@@ -924,6 +976,10 @@
     // Draws one crisp static frame of scene HDR highlights + conformal Chip HDR pass WITHOUT starting continuous rAF!
     function refreshSceneLighting() {
       if (!enabled || document.hidden || cssW < 2 || cssH < 2) return;
+      if (performanceMode) {
+        if (rafId === null && needsClear) clearFrame();
+        return;
+      }
       const sc = getSceneInfo();
       if (!sc.visible) {
         if (needsClear) clearFrame();
@@ -948,16 +1004,17 @@
       if (!w || !h || w < 2 || h < 2) return;
       cssW = w;
       cssH = h;
+      refreshStageOffsets();
       if (overlayCanvas) applyCanvasSize(overlayCanvas, cssW, cssH);
       if (rafId === null) {
-        if (enabled) refreshSceneLighting();
+        if (enabled && !performanceMode) refreshSceneLighting();
         else if (needsClear) clearFrame();
       }
     }
 
     // Syncs the interior procedural Chip HDR highlights smoothly with chip bobbing inside existing renderFrame()
     function syncIdleChipPose(cx, cy, drawSize, rot) {
-      if (!enabled || rafId !== null || document.hidden || cssW < 2 || cssH < 2) return;
+      if (!enabled || performanceMode || rafId !== null || document.hidden || cssW < 2 || cssH < 2) return;
       if (Math.abs(cx - lastIdlePoseX) < 0.35 &&
           Math.abs(cy - lastIdlePoseY) < 0.35 &&
           Math.abs(drawSize - lastIdlePoseSz) < 0.50 &&
@@ -970,6 +1027,7 @@
     }
 
     function syncAmbientState() {
+      refreshStageOffsets();
       if (!enabled || document.hidden) {
         stopLoop(true);
         return;
@@ -979,11 +1037,34 @@
         stopLoop(true);
         return;
       }
-      if (fxItems.length > 0 || toxSpores.length > 0 || sc.toxIntensity > 0.02) {
+      const canyonMovingLights = !performanceMode && sc.loc === 'canyon' && typeof Canyon3D !== 'undefined' && Canyon3D.isWindActive && Canyon3D.isWindActive();
+      if (fxItems.length > 0 || toxSpores.length > 0 || (!performanceMode && sc.toxIntensity > 0.02) || canyonMovingLights) {
         ensureRunning();
-      } else {
+      } else if (!performanceMode) {
         refreshSceneLighting();
+      } else if (needsClear) {
+        clearFrame();
       }
+    }
+
+    function setPerformanceMode(isPerf) {
+      const next = !!isPerf;
+      if (performanceMode === next) return;
+      performanceMode = next;
+      if (cssW > 0 && cssH > 0 && overlayCanvas) {
+        applyCanvasSize(overlayCanvas, cssW, cssH);
+      }
+      if (performanceMode) {
+        toxSpores.length = 0;
+        if (fxItems.length === 0) {
+          stopLoop(true);
+          clearFrame();
+        }
+      } else if (enabled) {
+        refreshSceneLighting();
+        syncAmbientState();
+      }
+      notifyStatus();
     }
 
     function setEnabled(val) {
@@ -1188,38 +1269,40 @@
             0, 2.0, 0
           );
         }
-        // Subtle orbiting toxic HDR rim wisps that intensify toward 100% toxicity
-        const wispCount = sc.overdrive ? 4 : (toxInt > 0.65 ? 3 : 2);
-        for (let w = 0; w < wispCount && count < MAX_INSTANCES; w++) {
-          const wa = nowSec * (1.2 + w * 0.35) + (w / wispCount) * Math.PI * 2;
-          const wr = sc.chipSize * (0.34 + 0.05 * Math.sin(nowSec * 2.4 + w));
-          const wLum = 1.55 + toxInt * 0.65;
-          writeInstance(
-            count++,
-            sc.chipX + Math.cos(wa) * wr,
-            sc.chipY + Math.sin(wa) * wr * 0.86,
-            24 + 14 * toxInt, 24 + 14 * toxInt,
-            0.28 * wLum, 1.0 * wLum, 0.38 * wLum,
-            (0.14 + 0.12 * toxInt) * (0.72 + 0.28 * Math.sin(nowSec * 4.5 + w)),
-            0, 2.0, 0
-          );
-        }
-        // Spawn gentle buoyant green HDR spores around chip
-        toxMoteAcc += dt * (4 + toxInt * 12);
-        while (toxMoteAcc >= 1 && toxSpores.length < 22) {
-          toxMoteAcc -= 1;
-          const ang = Math.random() * Math.PI * 2;
-          const dist = sc.chipSize * (0.18 + Math.random() * 0.30);
-          toxSpores.push({
-            x: sc.chipX + Math.cos(ang) * dist,
-            y: sc.chipY + Math.sin(ang) * dist * 0.85,
-            vx: (Math.random() - 0.5) * 26,
-            vy: -(24 + Math.random() * 44),
-            rad: 5.5 + Math.random() * 8.5,
-            lum: 1.5 + toxInt * 0.72,
-            age: 0,
-            maxAge: 0.75 + Math.random() * 0.55
-          });
+        if (!performanceMode) {
+          // Subtle orbiting toxic HDR rim wisps that intensify toward 100% toxicity
+          const wispCount = sc.overdrive ? 4 : (toxInt > 0.65 ? 3 : 2);
+          for (let w = 0; w < wispCount && count < MAX_INSTANCES; w++) {
+            const wa = nowSec * (1.2 + w * 0.35) + (w / wispCount) * Math.PI * 2;
+            const wr = sc.chipSize * (0.34 + 0.05 * Math.sin(nowSec * 2.4 + w));
+            const wLum = 1.55 + toxInt * 0.65;
+            writeInstance(
+              count++,
+              sc.chipX + Math.cos(wa) * wr,
+              sc.chipY + Math.sin(wa) * wr * 0.86,
+              24 + 14 * toxInt, 24 + 14 * toxInt,
+              0.28 * wLum, 1.0 * wLum, 0.38 * wLum,
+              (0.14 + 0.12 * toxInt) * (0.72 + 0.28 * Math.sin(nowSec * 4.5 + w)),
+              0, 2.0, 0
+            );
+          }
+          // Spawn gentle buoyant green HDR spores around chip
+          toxMoteAcc += dt * (4 + toxInt * 12);
+          while (toxMoteAcc >= 1 && toxSpores.length < 22) {
+            toxMoteAcc -= 1;
+            const ang = Math.random() * Math.PI * 2;
+            const dist = sc.chipSize * (0.18 + Math.random() * 0.30);
+            toxSpores.push({
+              x: sc.chipX + Math.cos(ang) * dist,
+              y: sc.chipY + Math.sin(ang) * dist * 0.85,
+              vx: (Math.random() - 0.5) * 26,
+              vy: -(24 + Math.random() * 44),
+              rad: 5.5 + Math.random() * 8.5,
+              lum: 1.5 + toxInt * 0.72,
+              age: 0,
+              maxAge: 0.75 + Math.random() * 0.55
+            });
+          }
         }
       }
 
@@ -1271,7 +1354,7 @@
         }
       }
 
-      if (count > 0 || (!sc.shattering && sc.chipCanvas)) {
+      if (count > 0) {
         needsClear = true;
         if (status.backend === 'WebGPU EDR' && gpuDevice && gpuOverlayCtx) {
           drawInstancesWebGPU(count, sc);
@@ -1282,8 +1365,10 @@
         clearFrame();
       }
 
-      // IDLE SHUTDOWN: Stop requestAnimationFrame completely when zero particles/aura remain!
-      if (fxItems.length > 0 || toxSpores.length > 0 || (sc.toxIntensity || 0) > 0.02) {
+      // IDLE SHUTDOWN: Stop requestAnimationFrame when zero particles/aura remain (unless Canyon wind-driven bulbs are actively swinging!)
+      const canyonMovingLights = !performanceMode && sc.loc === 'canyon' && typeof Canyon3D !== 'undefined' && Canyon3D.isWindActive && Canyon3D.isWindActive();
+      const wantToxLoop = !performanceMode && (sc.toxIntensity || 0) > 0.02;
+      if (fxItems.length > 0 || toxSpores.length > 0 || wantToxLoop || canyonMovingLights) {
         rafId = requestAnimationFrame(tick);
       } else {
         rafId = null;
@@ -1421,6 +1506,7 @@
         backend: status.backend,
         ready: status.ready,
         enabled,
+        performanceMode,
         colorSpace: status.colorSpace,
         format: status.format,
         toneMapping: status.toneMapping,
@@ -1448,6 +1534,7 @@
       refreshSceneLighting,
       syncAmbientState,
       setEnabled,
+      setPerformanceMode,
       stopLoop,
       mountTestCanvas,
       unmountTestCanvas,

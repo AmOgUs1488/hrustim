@@ -518,15 +518,40 @@
     if (progValEl) progValEl.textContent = formatCompact(state.coins);
   }
 
+  function applyGraphicsMode(skipResize = false) {
+    const isPerf = state.graphicsMode === 'performance';
+    perfState.lite = isPerf;
+    perfState.slowFrames = 0;
+    if (gameShell) {
+      gameShell.classList.toggle('gfx-performance', isPerf);
+      gameShell.classList.toggle('perf-lite', isPerf);
+    }
+    if (typeof HdrFxLayer !== 'undefined' && HdrFxLayer.setPerformanceMode) {
+      HdrFxLayer.setPerformanceMode(isPerf);
+    }
+    if (!skipResize) {
+      if (typeof resizeCanvas === 'function') resizeCanvas();
+      else if (typeof Canyon3D !== 'undefined' && Canyon3D.resize) Canyon3D.resize();
+    }
+    if (state.perfHudEnabled && typeof renderPerfHudUI === 'function') renderPerfHudUI(true);
+  }
+
   function applyThemeAndHdr(resetParticles = false) {
     const locObj = LOCATIONS.find(l => l.id === state.currentLocation) || LOCATIONS[0];
     state.hdrEnabled = true; // HDR + Display-P3 permanently active by default
     effectiveColorMode = resolveEffectiveColorMode();
+    applyGraphicsMode(true);
     document.body.dataset.theme = locObj.id;
     document.body.dataset.mode = effectiveColorMode;
     gameShell.dataset.theme = locObj.id;
     gameShell.dataset.mode = effectiveColorMode;
-    gameShell.style.backgroundImage = `url("${getActiveLocBgAsset(locObj)}")`;
+    if (locObj.id === 'canyon') {
+      gameShell.style.backgroundImage = 'none';
+      if (typeof Canyon3D !== 'undefined') Canyon3D.setVisible(true);
+    } else {
+      gameShell.style.backgroundImage = `url("${getActiveLocBgAsset(locObj)}")`;
+      if (typeof Canyon3D !== 'undefined') Canyon3D.setVisible(false);
+    }
     gameShell.classList.add('hdr-on');
     syncSplashAppearance();
     syncPerfHudVisibility();
@@ -647,6 +672,7 @@
           ? `+${Math.round(skin.damageBonus * 100)}% к урону енота (${formatNumber(getRaccoonHitReward())} $/удар)!`
           : `${formatNumber(getRaccoonHitReward())} $/удар!`);
       showToast(`${skin.icon} Облик «${skin.name}» куплен! ${bonusDesc}`, 'green');
+      if (typeof checkAchievements === 'function') checkAchievements(false);
     } else {
       state.equippedRaccoonSkin = skin.id;
       Sound.playCoin();
@@ -892,6 +918,7 @@
       state.unlockedLocations.push(loc.id);
       Sound.playUnlock();
       showToast(`${loc.icon} Локация «${loc.name}» открыта!`, 'green');
+      if (typeof checkAchievements === 'function') checkAchievements(false);
     } else {
       Sound.playCoin();
       showToast(`${loc.icon} Выбрана локация: ${loc.name}`, 'green');
@@ -965,6 +992,8 @@
     if (!settingsBody) return;
     const scheme = state.colorScheme || 'auto';
     const effMode = resolveEffectiveColorMode();
+    const gfxMode = state.graphicsMode === 'performance' ? 'performance' : 'quality';
+    const isPerfGfx = gfxMode === 'performance';
     const targetFps = state.targetFps === 60 ? 60 : 120;
     const perfHudOn = !!state.perfHudEnabled;
     const sysLabel = (sysDarkMql && sysDarkMql.matches) ? 'Тёмная (система)' : 'Светлая (система)';
@@ -1030,7 +1059,28 @@
         </div>
       </div>
 
-      <div class="section-label">Производительность и частота</div>
+      <div class="section-label">Графика и производительность</div>
+      <div class="setting-card" id="graphics-mode-card">
+        <div class="setting-left">
+          <div class="item-icon-box">${isPerfGfx ? '🚀' : '💎'}</div>
+          <div style="min-width:0">
+            <div class="setting-title">
+              <span>Настройки графики</span>
+              <span class="hdr-pill-badge on" id="gfx-mode-pill">${isPerfGfx ? 'ПРОИЗВ.' : 'КАЧЕСТВО'}</span>
+            </div>
+            <div class="setting-desc">«Производительность» снижает нагрузку на слабых устройствах, отключает лишнее размытие и ограничивает HDR-эффекты. «Качество» — без графических ограничений для мощных устройств.</div>
+          </div>
+        </div>
+        <div class="fps-seg-group" id="gfx-mode-seg" role="radiogroup" aria-label="Настройки графики">
+          <button class="theme-seg-btn ${isPerfGfx ? 'active' : ''}" data-graphics-mode="performance" type="button">🚀 Производительность</button>
+          <button class="theme-seg-btn ${!isPerfGfx ? 'active' : ''}" data-graphics-mode="quality" type="button">💎 Качество</button>
+        </div>
+        <div class="hdr-hw-meta">
+          <span>${isPerfGfx ? '📱 Слабые устр. • DPR 1x • HDR огран.' : '✨ Мощные устр. • Без ограничений'}</span>
+          <span style="color:${isPerfGfx ? '#8aff9e' : '#ffd88a'};white-space:nowrap;flex-shrink:0">${isPerfGfx ? 'Макс. FPS' : 'Полный HDR'}</span>
+        </div>
+      </div>
+
       <div class="setting-card">
         <div class="setting-left">
           <div class="item-icon-box">⚡</div>
@@ -1076,9 +1126,9 @@
             <div style="min-width:0">
               <div class="setting-title">
                 <span>HDR-эффекты</span>
-                <span class="hdr-pill-badge ${hdrFxOn ? 'on' : ''}" id="hdr-fx-mode-pill">${hdrFxOn ? 'ВКЛ' : 'ВЫКЛ'}</span>
+                <span class="hdr-pill-badge ${hdrFxOn ? 'on' : ''}" id="hdr-fx-mode-pill">${!hdrFxOn ? 'ВЫКЛ' : (isPerfGfx ? 'ОГРАНИЧ.' : 'ВКЛ')}</span>
               </div>
-              <div class="setting-desc">Отдельный WebGPU-слой (rgba16float, extended EDR) для сверхъярких вспышек тапов, золотых искр крита/взрыва и зелёной ауры токсичности.</div>
+              <div class="setting-desc">Отдельный WebGPU-слой (rgba16float, extended EDR) для сверхъярких вспышек тапов, золотых искр крита/взрыва и зелёной ауры токсичности.${isPerfGfx ? ' В режиме «Производительность» фоновое HDR-свечение и число искр ограничены для экономии ресурсов.' : ''}</div>
             </div>
           </div>
           <button class="lg-switch ${hdrFxOn ? 'on' : ''}" id="settings-hdr-fx-toggle" type="button" role="switch" aria-checked="${hdrFxOn}" aria-label="HDR-эффекты"></button>
@@ -1164,6 +1214,25 @@
           ? '🌙 Включена тёмная ночная тема!'
           : (nextScheme === 'light' ? '☀️ Включена светлая дневная тема!' : '⚙️ Автотема: следует системе устройства');
         showToast(toastMsg, 'green');
+      });
+    });
+
+    settingsBody.querySelectorAll('[data-graphics-mode]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        Sound.ensureCtx();
+        const nextMode = btn.dataset.graphicsMode === 'performance' ? 'performance' : 'quality';
+        state.graphicsMode = nextMode;
+        applyGraphicsMode(false);
+        Sound.playCoin();
+        Haptics.trigger('ui');
+        saveState();
+        renderSettings();
+        showToast(
+          nextMode === 'performance'
+            ? '🚀 Режим «Производительность»: DPR 1x, лёгкий рендер и ограниченный HDR'
+            : '💎 Режим «Качество»: максимальная графика и полный HDR без ограничений!',
+          'green'
+        );
       });
     });
 
@@ -1763,6 +1832,13 @@
         <button class="admin-action green" id="adm-event-factory" type="button">💨 Газ (Завод)</button>
       </div>
 
+      <div class="section-label">Каньон Чили (события сцены)</div>
+      <div class="admin-grid">
+        <button class="admin-action gold" id="adm-open-canyon" type="button">🏜️ Каньон Чили</button>
+        <button class="admin-action" id="adm-event-canyon-wind" type="button">🌪️ Ветер (Каньон)</button>
+        <button class="admin-action" id="adm-event-canyon-boil" type="button">🫖 Чайник (Каньон)</button>
+      </div>
+
       <div class="section-label">Глобальный множитель клика (сейчас: x${state.adminMult})</div>
       <div class="admin-grid">
         <button class="admin-action ${state.adminMult === 1 ? 'active-mult' : ''}" data-set-mult="1" type="button">x1 (Норма)</button>
@@ -1823,9 +1899,10 @@
     document.getElementById('adm-unlock-locs').addEventListener('click', () => {
       state.unlockedLocations = LOCATIONS.map(l => l.id);
       Sound.playUnlock();
+      if (typeof checkAchievements === 'function') checkAchievements(false);
       saveState();
       syncHudAndStatuses();
-      showToast('🗺️ Все 4 локации открыты в Магазине!', 'green');
+      showToast('🗺️ Все 5 локаций открыты в Магазине!', 'green');
     });
     document.getElementById('adm-chili').addEventListener('click', () => {
       const chili = FLAVORS.find(f => f.id === 'chili');
@@ -1904,6 +1981,31 @@
       triggerTimedSceneEvent('factory', EVENT_DURATION_SEC, true);
       switchTab('game');
       showToast('💨 Утечка газа на заводе запущена! Тапни по вентилю слева, чтобы перекрыть.', 'green');
+    });
+    document.getElementById('adm-open-canyon').addEventListener('click', () => {
+      if (!state.unlockedLocations.includes('canyon')) state.unlockedLocations.push('canyon');
+      state.currentLocation = 'canyon';
+      applyThemeAndHdr(true);
+      if (typeof checkAchievements === 'function') checkAchievements(false);
+      saveState();
+      switchTab('game');
+      showToast('🏜️ Открыта локация «Каньон Чили»!', 'green');
+    });
+    document.getElementById('adm-event-canyon-wind').addEventListener('click', () => {
+      if (!state.unlockedLocations.includes('canyon')) state.unlockedLocations.push('canyon');
+      state.currentLocation = 'canyon';
+      applyThemeAndHdr(true);
+      if (typeof Canyon3D !== 'undefined') Canyon3D.triggerWindEvent(EVENT_DURATION_SEC, true);
+      switchTab('game');
+      if (typeof HdrFxLayer !== 'undefined' && HdrFxLayer.syncAmbientState) HdrFxLayer.syncAmbientState();
+      showToast('🌪️ Пустынный ветер и перекати-поле запущены на 2 минуты!', 'green');
+    });
+    document.getElementById('adm-event-canyon-boil').addEventListener('click', () => {
+      if (!state.unlockedLocations.includes('canyon')) state.unlockedLocations.push('canyon');
+      state.currentLocation = 'canyon';
+      applyThemeAndHdr(true);
+      if (typeof Canyon3D !== 'undefined') Canyon3D.triggerKettleBoil(true, true);
+      switchTab('game');
     });
     document.getElementById('adm-tox100').addEventListener('click', () => {
       state.debuffType = null;
